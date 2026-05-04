@@ -1,0 +1,67 @@
+{
+  "bankCode": "taishin",
+  "bankName": "台新銀行",
+  "senderPatterns": [
+    "@taishinbank.com.tw",
+    "noreply@taishinbank.com.tw",
+    "service@taishinbank.com.tw"
+  ],
+  "templates": [
+    {
+      "id": "taishin_credit_charge",
+      "name": "台新信用卡消費通知",
+      "subjectPattern": "\\[台新銀行\\].*信用卡.*(消費|刷卡)",
+      "bodyPatterns": [
+        "卡號[：: ]*[X*]{4,}([0-9]{4})",
+        "(?:消費|交易)金額[：: ]*\\$?([0-9,]+(?:\\.[0-9]{1,2})?)",
+        "(?:消費|交易)日期[：: ]*([0-9]{2}/[0-9]{2}(?:/[0-9]{4})?|[0-9]{4}[/\\-][0-9]{2}[/\\-][0-9]{2})",
+        "商店名稱[：: ]*(.+?)(?:\\n|\\r|$)"
+      ],
+      "fieldMappings": {
+        "cardLast4": 1,
+        "amount": 2,
+        "transactionDate": 3,
+        "merchantName": 4
+      },
+      "transactionType": "creditCardCharge",
+      "dateFormat": "MM/dd",
+      "priority": 100
+    },
+    {
+      "id": "taishin_account_debit",
+      "name": "台新帳戶扣款通知",
+      "subjectPattern": "\\[台新銀行\\].*(轉帳|扣款).*通知",
+      "bodyPatterns": [
+        "帳號[：: ]*[X*]*([0-9]{4})",
+        "(?:轉出|扣款)金額[：: ]*(?:NT\\$|NTD|\\$)?\\s*([0-9,]+)",
+        "(?:交易|轉帳)日期[：: ]*([0-9]{4}[/\\-][0-9]{2}[/\\-][0-9]{2})"
+      ],
+      "fieldMappings": {
+        "accountLast4": 1,
+        "amount": 2,
+        "transactionDate": 3
+      },
+      "transactionType": "internalTransfer",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 90
+    },
+    {
+      "id": "taishin_credit_payment",
+      "name": "台新信用卡繳款",
+      "subjectPattern": "\\[台新銀行\\].*信用卡.*繳款",
+      "bodyPatterns": [
+        "卡號[：: ]*[X*]{4,}([0-9]{4})",
+        "繳款金額[：: ]*(?:NT\\$|\\$)?([0-9,]+)",
+        "繳款日期[：: ]*([0-9]{4}[/\\-][0-9]{2}[/\\-][0-9]{2})"
+      ],
+      "fieldMappings": {
+        "cardLast4": 1,
+        "amount": 2,
+        "transactionDate": 3
+      },
+      "transactionType": "creditCardPayment",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 95
+    }
+  ]
+}

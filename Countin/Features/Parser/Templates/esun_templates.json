@@ -1,0 +1,89 @@
+{
+  "bankCode": "esun",
+  "bankName": "玉山銀行",
+  "senderPatterns": [
+    "noreply@email.esunbank.com.tw",
+    "@email.esunbank.com.tw",
+    "@esunbank.com.tw"
+  ],
+  "templates": [
+    {
+      "id": "esun_credit_charge",
+      "name": "玉山信用卡消費通知",
+      "subjectPattern": "玉山.*(消費|刷卡).*通知",
+      "bodyPatterns": [
+        "卡號末[四4]碼[：: ]*([0-9]{4})",
+        "消費金額[：: ]*(?:NT\\$?|NTD|TWD)?\\s*([0-9,]+(?:\\.[0-9]{1,2})?)",
+        "消費日期[時間：: ]*([0-9]{4}[/\\-][0-9]{1,2}[/\\-][0-9]{1,2}(?:[T ][0-9]{2}:[0-9]{2})?)",
+        "消費商店[名稱：: ]*(.+?)(?:\\n|$|\\s{2,})",
+        "幣別[：: ]*([A-Z]{3})"
+      ],
+      "fieldMappings": {
+        "cardLast4": 1,
+        "amount": 2,
+        "transactionDate": 3,
+        "merchantName": 4,
+        "currency": 5
+      },
+      "transactionType": "creditCardCharge",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 100
+    },
+    {
+      "id": "esun_account_transfer_out",
+      "name": "玉山帳戶轉出通知",
+      "subjectPattern": "玉山.*轉帳.*通知",
+      "bodyPatterns": [
+        "帳號末[四4]碼[：: ]*([0-9]{4})",
+        "轉出金額[：: ]*(?:NT\\$?|NTD)?\\s*([0-9,]+)",
+        "交易日期[時間：: ]*([0-9]{4}[/\\-][0-9]{1,2}[/\\-][0-9]{1,2}(?:[T ][0-9]{2}:[0-9]{2})?)",
+        "(?:轉入帳號|收款帳戶)[：: ]*([0-9X*\\-]+)"
+      ],
+      "fieldMappings": {
+        "accountLast4": 1,
+        "amount": 2,
+        "transactionDate": 3,
+        "toAccount": 4
+      },
+      "transactionType": "internalTransfer",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 90
+    },
+    {
+      "id": "esun_account_deposit",
+      "name": "玉山帳戶存入通知",
+      "subjectPattern": "玉山.*(存入|入帳|薪資|轉入).*通知",
+      "bodyPatterns": [
+        "帳號末[四4]碼[：: ]*([0-9]{4})",
+        "(?:存入|入帳|轉入)金額[：: ]*(?:NT\\$?|NTD)?\\s*([0-9,]+)",
+        "交易日期[時間：: ]*([0-9]{4}[/\\-][0-9]{1,2}[/\\-][0-9]{1,2}(?:[T ][0-9]{2}:[0-9]{2})?)"
+      ],
+      "fieldMappings": {
+        "accountLast4": 1,
+        "amount": 2,
+        "transactionDate": 3
+      },
+      "transactionType": "income",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 85
+    },
+    {
+      "id": "esun_credit_payment",
+      "name": "玉山信用卡繳款通知",
+      "subjectPattern": "玉山.*信用卡.*(?:繳款|扣款).*通知",
+      "bodyPatterns": [
+        "卡號末[四4]碼[：: ]*([0-9]{4})",
+        "繳款金額[：: ]*(?:NT\\$?|NTD)?\\s*([0-9,]+)",
+        "繳款日期[：: ]*([0-9]{4}[/\\-][0-9]{1,2}[/\\-][0-9]{1,2})"
+      ],
+      "fieldMappings": {
+        "cardLast4": 1,
+        "amount": 2,
+        "transactionDate": 3
+      },
+      "transactionType": "creditCardPayment",
+      "dateFormat": "yyyy/MM/dd",
+      "priority": 95
+    }
+  ]
+}

@@ -1,0 +1,266 @@
+import Foundation
+import GRDB
+
+enum DatabaseMigrations {
+
+    static func migrate(_ writer: any DatabaseWriter) throws {
+        var migrator = DatabaseMigrator()
+
+        migrator.registerMigration("v1_initial_schema") { db in
+            try Self.createV1Schema(db)
+        }
+
+        migrator.registerMigration("v1_seed_categories") { db in
+            try Self.seedDefaultCategories(db)
+        }
+
+        try migrator.migrate(writer)
+    }
+
+    // MARK: - V1 Schema
+
+    private static func createV1Schema(_ db: Database) throws {
+
+        // MARK: users
+        try db.create(table: "users") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("email", .text).notNull().unique()
+            t.column("displayName", .text)
+            t.column("gmailSyncEnabled", .boolean).notNull().defaults(to: true)
+            t.column("lastSyncAt", .datetime)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+
+        // MARK: accounts
+        try db.create(table: "accounts") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("userId", .text).notNull().references("users", onDelete: .cascade)
+            t.column("bankCode", .text).notNull()
+            t.column("bankName", .text).notNull()
+            t.column("accountNumberEncrypted", .blob)
+            t.column("accountNumberNonce", .blob)
+            t.column("accountNumberMasked", .text)
+            t.column("accountType", .text).notNull()   // checking|savings|investment|cash|eWallet
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("currentBalance", .double).notNull().defaults(to: 0)
+            t.column("isActive", .boolean).notNull().defaults(to: true)
+            t.column("sortOrder", .integer).notNull().defaults(to: 0)
+            t.column("notes", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "accounts_userId", on: "accounts", columns: ["userId"])
+
+        // MARK: cards
+        try db.create(table: "cards") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("accountId", .text).notNull().references("accounts", onDelete: .cascade)
+            t.column("cardName", .text).notNull()
+            t.column("bankCode", .text).notNull()
+            t.column("cardLast4", .text)
+            t.column("cardType", .text).notNull()  // visa|mastercard|jcb|unionpay
+            t.column("creditLimit", .double)
+            t.column("billingDay", .integer)
+            t.column("paymentDueDay", .integer)
+            t.column("outstandingBalance", .double).notNull().defaults(to: 0)
+            t.column("pendingBalance", .double).notNull().defaults(to: 0)
+            t.column("isActive", .boolean).notNull().defaults(to: true)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "cards_accountId", on: "cards", columns: ["accountId"])
+
+        // MARK: categories
+        try db.create(table: "categories") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("name", .text).notNull()
+            t.column("icon", .text)         // SF Symbol name
+            t.column("colorHex", .text)
+            t.column("transactionType", .text)  // expense|income|transfer|investment|creditPayment
+            t.column("parentId", .text).references("categories")
+            t.column("isSystem", .boolean).notNull().defaults(to: true)
+            t.column("sortOrder", .integer).notNull().defaults(to: 0)
+            t.column("createdAt", .datetime).notNull()
+        }
+
+        // MARK: parser_templates
+        try db.create(table: "parserTemplates") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("bankCode", .text).notNull()
+            t.column("bankName", .text).notNull()
+            t.column("templateName", .text).notNull()
+            t.column("senderPattern", .text).notNull()
+            t.column("subjectPattern", .text)
+            t.column("bodyPatternsJson", .text).notNull()   // JSON array of regex strings
+            t.column("fieldMappingsJson", .text).notNull()  // JSON: capture group -> field name
+            t.column("transactionType", .text)
+            t.column("priority", .integer).notNull().defaults(to: 0)
+            t.column("isActive", .boolean).notNull().defaults(to: true)
+            t.column("version", .integer).notNull().defaults(to: 1)
+            t.column("successCount", .integer).notNull().defaults(to: 0)
+            t.column("failCount", .integer).notNull().defaults(to: 0)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "parserTemplates_bankCode", on: "parserTemplates", columns: ["bankCode", "isActive"])
+
+        // MARK: transaction_events (raw email data)
+        try db.create(table: "transactionEvents") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("gmailMessageId", .text).unique()
+            t.column("threadId", .text)
+            t.column("fromAddress", .text).notNull()
+            t.column("subject", .text)
+            t.column("bodyEncrypted", .blob)
+            t.column("bodyNonce", .blob)
+            t.column("bodySnippet", .text)      // Plain text preview, NOT encrypted
+            t.column("receivedAt", .datetime).notNull()
+            t.column("bankCode", .text)
+            t.column("parseStatus", .text).notNull().defaults(to: "pending")
+            // pending|parsed|failed|skipped
+            t.column("errorMessage", .text)
+            t.column("retryCount", .integer).notNull().defaults(to: 0)
+            t.column("createdAt", .datetime).notNull()
+        }
+        try db.create(index: "transactionEvents_parseStatus", on: "transactionEvents", columns: ["parseStatus"])
+        try db.create(index: "transactionEvents_receivedAt", on: "transactionEvents", columns: ["receivedAt"])
+
+        // MARK: transactions (confirmed records)
+        try db.create(table: "transactions") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("eventId", .text).references("transactionEvents")
+            t.column("accountId", .text).references("accounts")
+            t.column("cardId", .text).references("cards")
+            t.column("categoryId", .text).references("categories")
+            t.column("type", .text).notNull()
+            // expense|income|internalTransfer|investmentDeposit|investmentWithdraw|
+            // creditCardCharge|creditCardPayment|refund|fee|withdrawal
+            t.column("amount", .double).notNull()
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("direction", .text).notNull()  // debit|credit
+            t.column("merchantName", .text)
+            t.column("description", .text)
+            t.column("transactionDate", .datetime).notNull()
+            t.column("settlementStatus", .text).notNull().defaults(to: "none")
+            // none|pending|posted|settled
+            t.column("isConfirmed", .boolean).notNull().defaults(to: false)
+            t.column("isManuallyEdited", .boolean).notNull().defaults(to: false)
+            t.column("confidenceScore", .double)
+            t.column("parsingTier", .text)  // template|ruleEngine|keyword|manual
+            t.column("contentHash", .text).notNull().unique()
+            t.column("pairedTransferId", .text).references("transactions")
+            t.column("tagsJson", .text)
+            t.column("bankCode", .text)
+            t.column("cardLast4", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "transactions_date", on: "transactions", columns: ["transactionDate"])
+        try db.create(index: "transactions_accountDate", on: "transactions", columns: ["accountId", "transactionDate"])
+        try db.create(index: "transactions_hash", on: "transactions", columns: ["contentHash"])
+        try db.create(index: "transactions_confirmed", on: "transactions", columns: ["isConfirmed"])
+
+        // MARK: review_queue
+        try db.create(table: "reviewQueue") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("transactionId", .text).references("transactions", onDelete: .cascade)
+            t.column("eventId", .text).references("transactionEvents")
+            t.column("reason", .text).notNull()
+            // lowConfidence|duplicateSuspect|unknownType|parseError|missingAccount
+            t.column("reasonDetail", .text)
+            t.column("suggestedDataJson", .text)  // JSON with parser's best guess
+            t.column("priority", .integer).notNull().defaults(to: 0)
+            t.column("status", .text).notNull().defaults(to: "pending")
+            // pending|approved|rejected|edited
+            t.column("resolvedAt", .datetime)
+            t.column("resolution", .text)
+            t.column("createdAt", .datetime).notNull()
+        }
+        try db.create(index: "reviewQueue_status", on: "reviewQueue", columns: ["status"])
+        try db.create(index: "reviewQueue_priority", on: "reviewQueue", columns: ["status", "priority"])
+
+        // MARK: sync_jobs
+        try db.create(table: "syncJobs") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("userId", .text).references("users", onDelete: .cascade)
+            t.column("jobType", .text).notNull()
+            // full|incremental|metadataOnly
+            t.column("triggeredBy", .text).notNull()
+            // foreground|bgAppRefresh|bgProcessing|manual
+            t.column("status", .text).notNull().defaults(to: "pending")
+            // pending|running|completed|failed|cancelled
+            t.column("startedAt", .datetime)
+            t.column("completedAt", .datetime)
+            t.column("messagesFound", .integer).notNull().defaults(to: 0)
+            t.column("messagesParsed", .integer).notNull().defaults(to: 0)
+            t.column("messagesFailed", .integer).notNull().defaults(to: 0)
+            t.column("errorMessage", .text)
+            t.column("checkpointJson", .text)  // resume data for interrupted jobs
+            t.column("createdAt", .datetime).notNull()
+        }
+        try db.create(index: "syncJobs_status", on: "syncJobs", columns: ["status", "createdAt"])
+
+        // MARK: sync_logs
+        try db.create(table: "syncLogs") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("syncJobId", .text).references("syncJobs", onDelete: .cascade)
+            t.column("level", .text).notNull()  // info|warning|error
+            t.column("message", .text).notNull()
+            t.column("metadataJson", .text)
+            t.column("createdAt", .datetime).notNull()
+        }
+        try db.create(index: "syncLogs_jobId", on: "syncLogs", columns: ["syncJobId"])
+
+        // MARK: daily_snapshots
+        try db.create(table: "dailySnapshots") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("userId", .text).references("users", onDelete: .cascade)
+            t.column("snapshotDate", .text).notNull()  // YYYY-MM-DD
+            t.column("totalAssets", .double).notNull()
+            t.column("totalLiabilities", .double).notNull()
+            t.column("netWorth", .double).notNull()
+            t.column("cashBalance", .double).notNull()
+            t.column("investmentBalance", .double).notNull()
+            t.column("creditOutstanding", .double).notNull()
+            t.column("accountBreakdownJson", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.uniqueKey(["userId", "snapshotDate"])
+        }
+    }
+
+    // MARK: - Seed Default Categories
+
+    private static func seedDefaultCategories(_ db: Database) throws {
+        let now = Date()
+        let categories: [(id: String, name: String, icon: String, color: String, type: String, order: Int)] = [
+            ("cat_expense",       "消費",       "cart.fill",               "#FF4444", "expense",        0),
+            ("cat_food",          "餐飲",        "fork.knife",              "#FF7744", "expense",        1),
+            ("cat_transport",     "交通",        "car.fill",                "#FF9944", "expense",        2),
+            ("cat_shopping",      "購物",        "bag.fill",                "#FFBB44", "expense",        3),
+            ("cat_entertainment", "娛樂",        "gamecontroller.fill",     "#FFDD44", "expense",        4),
+            ("cat_medical",       "醫療",        "cross.fill",              "#44BBFF", "expense",        5),
+            ("cat_utility",       "水電費",      "bolt.fill",               "#4488FF", "expense",        6),
+            ("cat_subscription",  "訂閱服務",    "arrow.clockwise",         "#8844FF", "expense",        7),
+            ("cat_income",        "收入",        "arrow.down.circle.fill",  "#44AA44", "income",         10),
+            ("cat_salary",        "薪資",        "building.2.fill",         "#44CC44", "income",         11),
+            ("cat_investment_income", "投資收益", "chart.line.uptrend.xyaxis", "#44DDAA", "income",      12),
+            ("cat_transfer",      "轉帳",        "arrow.left.arrow.right",  "#4488BB", "internalTransfer", 20),
+            ("cat_investment",    "投資入金",    "chart.xyaxis.line",       "#8844CC", "investmentDeposit", 30),
+            ("cat_credit_payment","信用卡繳款",  "creditcard.fill",         "#FF8800", "creditCardPayment", 40),
+            ("cat_refund",        "退款",        "arrow.uturn.left",        "#44BBBB", "refund",         50),
+            ("cat_fee",           "手續費",      "percent",                 "#999999", "fee",            60),
+            ("cat_other",         "其他",        "ellipsis.circle",         "#AAAAAA", "expense",        99),
+        ]
+        for cat in categories {
+            try db.execute(
+                sql: """
+                    INSERT OR IGNORE INTO categories
+                    (id, name, icon, colorHex, transactionType, isSystem, sortOrder, createdAt)
+                    VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+                """,
+                arguments: [cat.id, cat.name, cat.icon, cat.color, cat.type, cat.order, now]
+            )
+        }
+    }
+}

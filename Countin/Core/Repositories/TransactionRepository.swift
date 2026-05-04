@@ -1,0 +1,134 @@
+import Foundation
+import GRDB
+
+final class TransactionRepository: Repository, @unchecked Sendable {
+    typealias Model = DBTransaction
+
+    let db: DatabaseManager
+
+    init(db: DatabaseManager = .shared) {
+        self.db = db
+    }
+
+    // MARK: - Queries
+
+    func findByDateRange(from start: Date, to end: Date, accountId: String? = nil) async throws -> [DBTransaction] {
+        try await db.read { db in
+            var request = DBTransaction
+                .filter(Column("transactionDate") >= start)
+                .filter(Column("transactionDate") <= end)
+                .order(Column("transactionDate").desc)
+            if let accountId {
+                request = request.filter(Column("accountId") == accountId)
+            }
+            return try request.fetchAll(db)
+        }
+    }
+
+    func findConfirmed(limit: Int = 50, offset: Int = 0) async throws -> [DBTransaction] {
+        try await db.read { db in
+            try DBTransaction
+                .filter(Column("isConfirmed") == true)
+                .order(Column("transactionDate").desc)
+                .limit(limit, offset: offset)
+                .fetchAll(db)
+        }
+    }
+
+    func findByContentHash(_ hash: String) async throws -> DBTransaction? {
+        try await db.read { db in
+            try DBTransaction
+                .filter(Column("contentHash") == hash)
+                .fetchOne(db)
+        }
+    }
+
+    func monthlyTotal(year: Int, month: Int, types: [TransactionType]) async throws -> Double {
+        try await db.read { db in
+            let calendar = Calendar.current
+            var components = DateComponents()
+            components.year = year
+            components.month = month
+            components.day = 1
+            guard let start = calendar.date(from: components),
+                  let end = calendar.date(byAdding: .month, value: 1, to: start)
+            else { return 0 }
+
+            let typeValues = types.map(\.rawValue)
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT COALESCE(SUM(amount), 0) as total
+                    FROM transactions
+                    WHERE transactionDate >= ?
+                      AND transactionDate < ?
+                      AND type IN (\(typeValues.map { "'\($0)'" }.joined(separator: ",")))
+                      AND isConfirmed = 1
+                """,
+                arguments: [start, end]
+            )
+            return rows.first?["total"] ?? 0
+        }
+    }
+
+    func currentMonthExpenses() async throws -> Double {
+        let now = Date()
+        let cal = Calendar.current
+        return try await monthlyTotal(
+            year: cal.component(.year, from: now),
+            month: cal.component(.month, from: now),
+            types: [.expense, .creditCardCharge]
+        )
+    }
+
+    func findPotentialDuplicates(
+        amount: Double,
+        date: Date,
+        windowSeconds: TimeInterval = 300,
+        bankCode: String? = nil
+    ) async throws -> [DBTransaction] {
+        try await db.read { db in
+            let start = date.addingTimeInterval(-windowSeconds)
+            let end = date.addingTimeInterval(windowSeconds)
+            var request = DBTransaction
+                .filter(Column("amount") == amount)
+                .filter(Column("transactionDate") >= start)
+                .filter(Column("transactionDate") <= end)
+            if let bankCode {
+                request = request.filter(Column("bankCode") == bankCode)
+            }
+            return try request.fetchAll(db)
+        }
+    }
+
+    func dailySpendingThisMonth() async throws -> [(date: String, total: Double)] {
+        try await db.read { db in
+            let now = Date()
+            let cal = Calendar.current
+            var comps = DateComponents()
+            comps.year = cal.component(.year, from: now)
+            comps.month = cal.component(.month, from: now)
+            comps.day = 1
+            guard let start = cal.date(from: comps),
+                  let end = cal.date(byAdding: .month, value: 1, to: start)
+            else { return [] }
+
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT strftime('%Y-%m-%d', transactionDate) as day,
+                           SUM(amount) as total
+                    FROM transactions
+                    WHERE transactionDate >= ?
+                      AND transactionDate < ?
+                      AND type IN ('expense','creditCardCharge')
+                      AND isConfirmed = 1
+                    GROUP BY day
+                    ORDER BY day
+                """,
+                arguments: [start, end]
+            )
+            return rows.map { ($0["day"] as? String ?? "", $0["total"] as? Double ?? 0) }
+        }
+    }
+}
