@@ -82,7 +82,6 @@ struct AddTransactionIntent: AppIntent {
         )
 
         let transaction = DBTransaction(
-            eventId: nil,
             accountId: nil,
             cardId: nil,
             categoryId: categoryId,

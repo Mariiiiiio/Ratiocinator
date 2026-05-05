@@ -86,7 +86,6 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
     static let databaseTableName = "transactions"
 
     var id: String
-    var eventId: String?
     var accountId: String?
     var cardId: String?
     var categoryId: String?
@@ -129,7 +128,6 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
 
     init(
         id: String = UUID().uuidString,
-        eventId: String? = nil,
         accountId: String? = nil,
         cardId: String? = nil,
         categoryId: String? = nil,
@@ -148,7 +146,6 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
         cardLast4: String? = nil
     ) {
         self.id = id
-        self.eventId = eventId
         self.accountId = accountId
         self.cardId = cardId
         self.categoryId = categoryId

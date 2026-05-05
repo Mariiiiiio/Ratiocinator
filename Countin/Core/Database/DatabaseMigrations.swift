@@ -22,6 +22,10 @@ enum DatabaseMigrations {
             try Self.addCloudKitMetadata(db)
         }
 
+        migrator.registerMigration("v4_drop_eventId_fk") { db in
+            try Self.dropEventIdFK(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -78,6 +82,74 @@ enum DatabaseMigrations {
         }
         try db.create(index: "syncQueue_recordType", on: "syncQueue", columns: ["recordType", "rowId"])
         try db.create(index: "syncQueue_createdAt", on: "syncQueue", columns: ["createdAt"])
+    }
+
+    // MARK: - V4: Drop dangling eventId FK from transactions
+
+    /// `transactions.eventId` had a FK to `transactionEvents`, but v2 dropped that
+    /// table — so any INSERT into transactions fails with "no such table".
+    /// SQLite can't ALTER TABLE DROP CONSTRAINT, so we rebuild the table:
+    ///   create new without eventId → copy → drop old → rename.
+    /// `defer_foreign_keys = 1` permits this inside a single transaction.
+    private static func dropEventIdFK(_ db: Database) throws {
+        try db.execute(sql: "PRAGMA defer_foreign_keys = 1")
+
+        try db.execute(sql: """
+            CREATE TABLE transactions_new (
+              id TEXT PRIMARY KEY NOT NULL,
+              accountId TEXT REFERENCES accounts,
+              cardId TEXT REFERENCES cards,
+              categoryId TEXT REFERENCES categories,
+              type TEXT NOT NULL,
+              amount REAL NOT NULL,
+              currency TEXT NOT NULL DEFAULT 'TWD',
+              direction TEXT NOT NULL,
+              merchantName TEXT,
+              description TEXT,
+              transactionDate DATETIME NOT NULL,
+              settlementStatus TEXT NOT NULL DEFAULT 'none',
+              isConfirmed INTEGER NOT NULL DEFAULT 0,
+              isManuallyEdited INTEGER NOT NULL DEFAULT 0,
+              confidenceScore REAL,
+              parsingTier TEXT,
+              contentHash TEXT NOT NULL UNIQUE,
+              pairedTransferId TEXT REFERENCES transactions,
+              tagsJson TEXT,
+              bankCode TEXT,
+              cardLast4 TEXT,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              cloudKitRecordID TEXT,
+              cloudKitChangeTag TEXT,
+              lastSyncedAt DATETIME,
+              syncStatus TEXT NOT NULL DEFAULT 'local'
+            )
+        """)
+
+        try db.execute(sql: """
+            INSERT INTO transactions_new
+              (id, accountId, cardId, categoryId, type, amount, currency, direction,
+               merchantName, description, transactionDate, settlementStatus,
+               isConfirmed, isManuallyEdited, confidenceScore, parsingTier,
+               contentHash, pairedTransferId, tagsJson, bankCode, cardLast4,
+               createdAt, updatedAt, cloudKitRecordID, cloudKitChangeTag,
+               lastSyncedAt, syncStatus)
+            SELECT id, accountId, cardId, categoryId, type, amount, currency, direction,
+                   merchantName, description, transactionDate, settlementStatus,
+                   isConfirmed, isManuallyEdited, confidenceScore, parsingTier,
+                   contentHash, pairedTransferId, tagsJson, bankCode, cardLast4,
+                   createdAt, updatedAt, cloudKitRecordID, cloudKitChangeTag,
+                   lastSyncedAt, syncStatus
+            FROM transactions
+        """)
+
+        try db.execute(sql: "DROP TABLE transactions")
+        try db.execute(sql: "ALTER TABLE transactions_new RENAME TO transactions")
+
+        try db.execute(sql: "CREATE INDEX transactions_date ON transactions(transactionDate)")
+        try db.execute(sql: "CREATE INDEX transactions_accountDate ON transactions(accountId, transactionDate)")
+        try db.execute(sql: "CREATE INDEX transactions_confirmed ON transactions(isConfirmed)")
+        try db.execute(sql: "CREATE INDEX transactions_syncStatus ON transactions(syncStatus)")
     }
 
     // MARK: - V1 Schema

@@ -56,7 +56,6 @@ extension DBTransaction: SyncableRecord {
 
         var tx = DBTransaction(
             id: record.recordID.recordName,
-            eventId: nil,
             accountId: record["accountId"] as? String,
             cardId: record["cardId"] as? String,
             categoryId: record["categoryId"] as? String,

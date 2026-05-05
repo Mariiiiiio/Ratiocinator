@@ -121,7 +121,6 @@ final class AddTransactionViewModel {
             switch mode {
             case .add:
                 let tx = DBTransaction(
-                    eventId: nil,
                     accountId: nil,
                     cardId: nil,
                     categoryId: selectedCategoryId,
