@@ -179,5 +179,4 @@ extension DBTransaction {
     static let account = belongsTo(Account.self)
     static let card = belongsTo(Card.self)
     static let category = belongsTo(Category.self)
-    static let event = belongsTo(TransactionEvent.self)
 }

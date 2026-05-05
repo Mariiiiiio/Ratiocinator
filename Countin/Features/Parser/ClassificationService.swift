@@ -40,10 +40,6 @@ final class ClassificationService: @unchecked Sendable {
 
     // MARK: - Classify
 
-    func classify(result: ParserResult) -> String? {
-        classify(merchantName: result.merchantName, type: result.transactionType)
-    }
-
     func classify(merchantName: String?, type: TransactionType) -> String? {
         let baseCategory = Self.typeToCategory[type] ?? "cat_other"
 

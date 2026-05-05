@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
-    @State private var syncPublisher = SyncStatusPublisher.shared
 
     var body: some View {
         @Bindable var state = appState
@@ -22,21 +21,22 @@ struct MainTabView: View {
             }
             .tag(AppState.Tab.transactions)
 
-            ReviewQueueView()
-                .tabItem {
-                    Label("待確認", systemImage: "tray.and.arrow.down.fill")
-                }
-                .badge(syncPublisher.pendingReviewCount > 0 ? syncPublisher.pendingReviewCount : 0)
-                .tag(AppState.Tab.reviewQueue)
+            // Analytics tab placeholder — full UI in Phase 4
+            NavigationStack {
+                ContentUnavailableView("分析",
+                                        systemImage: "chart.bar.xaxis",
+                                        description: Text("即將推出"))
+            }
+            .tabItem {
+                Label("分析", systemImage: "chart.bar.xaxis")
+            }
+            .tag(AppState.Tab.analytics)
 
             SettingsView()
                 .tabItem {
                     Label("設定", systemImage: "gear")
                 }
                 .tag(AppState.Tab.settings)
-        }
-        .onChange(of: appState.selectedTab) { _, newTab in
-            AppLogger.ui.debug("Tab changed to \(newTab.rawValue)")
         }
     }
 }

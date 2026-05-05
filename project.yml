@@ -20,9 +20,6 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: "6.29.3"
-  GoogleSignIn:
-    url: https://github.com/google/GoogleSignIn-iOS
-    from: "7.1.0"
 
 targets:
   Countin:
@@ -34,7 +31,6 @@ targets:
       - path: Countin
     resources:
       - path: Countin/Resources
-      - path: Countin/Features/Parser/Templates
     info:
       path: Countin/App/Info.plist
       properties:
@@ -49,18 +45,7 @@ targets:
         UILaunchScreen:
           UIColorName: ""
           UIImageName: ""
-        BGTaskSchedulerPermittedIdentifiers:
-          - com.countin.sync.refresh
-          - com.countin.sync.process
-        UIBackgroundModes:
-          - fetch
-          - processing
-        CFBundleURLTypes:
-          - CFBundleTypeRole: Editor
-            CFBundleURLSchemes:
-              - com.googleusercontent.apps.931488794562-61c71gc5sebn1n9da93j4rhbmnu2h2jl
-        GIDClientID: 931488794562-61c71gc5sebn1n9da93j4rhbmnu2h2jl.apps.googleusercontent.com
-        NSPrivacyUsageDescription: 本 App 僅在您的裝置上本地處理銀行通知信件，不會將您的資料傳送至任何伺服器。
+        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫，並（在 Phase 2 後）同步至您個人的 iCloud Private Database。
     entitlements:
       path: Countin/App/Countin.entitlements
       properties:
@@ -70,8 +55,6 @@ targets:
     dependencies:
       - package: GRDB
         product: GRDB
-      - package: GoogleSignIn
-        product: GoogleSignIn
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.countin.app
@@ -95,16 +78,3 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.tests
         INFOPLIST_FILE: ""
 
-  CountinUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    bundleId: com.countin.app.uitests
-    deploymentTarget: "17.0"
-    sources:
-      - path: CountinUITests
-    dependencies:
-      - target: Countin
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.uitests
-        INFOPLIST_FILE: ""

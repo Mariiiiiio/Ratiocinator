@@ -2,15 +2,6 @@ import Foundation
 import SwiftUI
 
 enum AppConstants {
-    enum Sync {
-        static let reviewThreshold: Double = 0.7   // Confidence below this → ReviewQueue
-        static let autoConfirmThreshold: Double = 0.85
-        static let bgRefreshMinInterval: TimeInterval = 15 * 60  // 15 minutes
-        static let maxMessagesPerSync = 200
-        static let maxRetryCount = 3
-        static let fuzzyDedupWindowSeconds: TimeInterval = 300   // 5 minutes
-    }
-
     enum Colors {
         static let expense     = Color(hex: "#FF4444")
         static let income      = Color(hex: "#44AA44")
@@ -23,12 +14,10 @@ enum AppConstants {
     }
 
     enum Keychain {
-        static let encryptionKey    = "com.countin.app.encryptionKey"
-        static let gmailAccessToken = "com.countin.gmail.accessToken"
+        static let encryptionKey = "com.countin.app.encryptionKey"
     }
 
     enum UserDefaultsKeys {
-        static let lastSyncWatermark = "com.countin.lastSyncWatermark"
         static let hasCompletedOnboarding = "com.countin.hasCompletedOnboarding"
         static let selectedCurrency = "com.countin.selectedCurrency"
     }

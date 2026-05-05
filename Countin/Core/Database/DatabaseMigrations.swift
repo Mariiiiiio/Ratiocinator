@@ -14,7 +14,32 @@ enum DatabaseMigrations {
             try Self.seedDefaultCategories(db)
         }
 
+        migrator.registerMigration("v2_strip_to_manual") { db in
+            try Self.stripToManual(db)
+        }
+
         try migrator.migrate(writer)
+    }
+
+    // MARK: - V2: Strip auto-capture tables (Phase 1 of manual pivot)
+
+    /// Drops all tables related to email/sync/auth/parsing that are no longer needed
+    /// after the pivot to manual-only accounting. CloudKit metadata columns are added
+    /// in a later migration during Phase 2 (identity & sync foundation).
+    private static func stripToManual(_ db: Database) throws {
+        // Drop in FK-safe order: reference holders before referenced tables.
+        // SQLite tolerates dropping FK targets even with foreign_keys = ON,
+        // but we order defensively in case enforcement is stricter on a future runtime.
+        for table in [
+            "reviewQueue",          // refs transactions, transactionEvents
+            "syncLogs",             // refs syncJobs
+            "syncJobs",             // refs users
+            "transactionEvents",    // referenced by transactions.eventId (now dangling, set to NULL on manual entries)
+            "parserTemplates",
+            "users"                 // referenced by accounts.userId, syncJobs.userId, dailySnapshots.userId
+        ] {
+            try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
+        }
     }
 
     // MARK: - V1 Schema

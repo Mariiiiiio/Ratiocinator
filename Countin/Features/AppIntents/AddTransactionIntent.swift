@@ -74,13 +74,7 @@ struct AddTransactionIntent: AppIntent {
         let txType = kind.asTransactionType
         let direction = kind.direction
 
-        let contentHash = ParserResult.generateHash(
-            bankCode: nil,
-            amount: amount,
-            date: date,
-            cardLast4: nil,
-            merchantName: merchantName
-        )
+        let contentHash = UUID().uuidString
 
         let categoryId = ClassificationService.shared.classify(
             merchantName: merchantName,

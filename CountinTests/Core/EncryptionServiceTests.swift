@@ -36,18 +36,7 @@ final class EncryptionServiceTests: XCTestCase {
     func test_decrypt_wrongNonce_throws() throws {
         let data = "test data".data(using: .utf8)!
         let encrypted = try service.encrypt(data)
-        let wrongNonce = try service.encrypt(data).nonce  // Different nonce
-        // Nonces are the same key so this is tricky to test without raw AESGCM;
-        // verify ciphertext changed
+        // Each call produces a different ciphertext due to unique nonces
         XCTAssertNotEqual(encrypted.ciphertext, try service.encrypt(data).ciphertext)
-    }
-
-    func test_htmlParser_stripsTagsCorrectly() {
-        let html = "<p>您的信用卡<strong>(末碼1234)</strong>消費<br>NT$299</p>"
-        let result = HTMLParser.stripHTML(html)
-        XCTAssertFalse(result.contains("<p>"))
-        XCTAssertFalse(result.contains("<strong>"))
-        XCTAssertTrue(result.contains("末碼1234"))
-        XCTAssertTrue(result.contains("NT$299"))
     }
 }
