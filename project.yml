@@ -45,13 +45,23 @@ targets:
         UILaunchScreen:
           UIColorName: ""
           UIImageName: ""
-        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫，並（在 Phase 2 後）同步至您個人的 iCloud Private Database。
+        UIBackgroundModes:
+          - remote-notification
+        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫，並同步至您個人的 iCloud Private Database。
+        NSRemoteNotificationsUsageDescription: 用於跨裝置同步記帳資料的靜默推播。
     entitlements:
       path: Countin/App/Countin.entitlements
       properties:
         com.apple.security.application-groups: []
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.countin.app
+        com.apple.developer.applesignin:
+          - Default
+        com.apple.developer.icloud-services:
+          - CloudKit
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.countin.app
+        aps-environment: development
     dependencies:
       - package: GRDB
         product: GRDB

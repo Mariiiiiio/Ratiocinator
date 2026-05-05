@@ -119,10 +119,9 @@ final class KeychainService: @unchecked Sendable {
 
 extension KeychainService {
     enum Tags {
-        static let encryptionKey   = "com.countin.app.encryptionKey"
-        static let gmailAccessToken  = "com.countin.gmail.accessToken"
-        static let gmailRefreshToken = "com.countin.gmail.refreshToken"
-        static let gmailTokenExpiry  = "com.countin.gmail.tokenExpiry"
-        static let gmailUserEmail    = "com.countin.gmail.userEmail"
+        static let encryptionKey  = "com.countin.app.encryptionKey"
+        static let appleUserID    = "com.countin.app.appleUserID"
+        static let appleUserName  = "com.countin.app.appleUserName"
+        static let appleUserEmail = "com.countin.app.appleUserEmail"
     }
 }

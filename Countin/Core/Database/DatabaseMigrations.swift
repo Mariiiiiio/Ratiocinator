@@ -18,6 +18,10 @@ enum DatabaseMigrations {
             try Self.stripToManual(db)
         }
 
+        migrator.registerMigration("v3_cloudkit_metadata") { db in
+            try Self.addCloudKitMetadata(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -40,6 +44,40 @@ enum DatabaseMigrations {
         ] {
             try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
         }
+    }
+
+    // MARK: - V3: CloudKit metadata (Phase 2 of manual pivot)
+
+    /// Adds CloudKit-tracking columns to every synced table and creates the
+    /// syncQueue table that buffers pending pushes when offline.
+    ///
+    /// Each synced row carries:
+    ///   - `cloudKitRecordID`  — server-side record identifier (set after first push)
+    ///   - `cloudKitChangeTag` — server-side change tag for optimistic concurrency
+    ///   - `lastSyncedAt`      — UTC timestamp of last successful sync
+    ///   - `syncStatus`        — local|pendingPush|synced|conflicted (see SyncStatus.swift)
+    private static func addCloudKitMetadata(_ db: Database) throws {
+        let syncedTables = ["transactions", "categories", "accounts", "cards"]
+        for table in syncedTables {
+            try db.execute(sql: "ALTER TABLE \(table) ADD COLUMN cloudKitRecordID TEXT")
+            try db.execute(sql: "ALTER TABLE \(table) ADD COLUMN cloudKitChangeTag TEXT")
+            try db.execute(sql: "ALTER TABLE \(table) ADD COLUMN lastSyncedAt DATETIME")
+            try db.execute(sql: "ALTER TABLE \(table) ADD COLUMN syncStatus TEXT NOT NULL DEFAULT 'local'")
+            try db.execute(sql: "CREATE INDEX IF NOT EXISTS \(table)_syncStatus ON \(table)(syncStatus)")
+        }
+
+        try db.create(table: "syncQueue") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("recordType", .text).notNull()      // "transaction", "category", "account", "card"
+            t.column("rowId", .text).notNull()            // FK to the row in its table
+            t.column("operation", .text).notNull()        // "upsert" | "delete"
+            t.column("payload", .blob)                    // optional cached CKRecord encoding
+            t.column("createdAt", .datetime).notNull()
+            t.column("retryCount", .integer).notNull().defaults(to: 0)
+            t.column("lastError", .text)
+        }
+        try db.create(index: "syncQueue_recordType", on: "syncQueue", columns: ["recordType", "rowId"])
+        try db.create(index: "syncQueue_createdAt", on: "syncQueue", columns: ["createdAt"])
     }
 
     // MARK: - V1 Schema

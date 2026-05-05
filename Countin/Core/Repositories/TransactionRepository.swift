@@ -10,6 +10,42 @@ final class TransactionRepository: Repository, @unchecked Sendable {
         self.db = db
     }
 
+    // MARK: - Sync hooks (override Repository defaults to enqueue CloudKit pushes)
+
+    func create(_ model: DBTransaction) async throws -> DBTransaction {
+        try await db.write { db in
+            try model.insert(db)
+        }
+        await CloudKitSyncEngine.shared.enqueueUpsert(
+            recordType: .transaction,
+            rowId: model.id,
+            table: "transactions"
+        )
+        return model
+    }
+
+    func update(_ model: DBTransaction) async throws -> DBTransaction {
+        try await db.write { db in
+            try model.update(db)
+        }
+        await CloudKitSyncEngine.shared.enqueueUpsert(
+            recordType: .transaction,
+            rowId: model.id,
+            table: "transactions"
+        )
+        return model
+    }
+
+    func delete(_ id: String) async throws {
+        try await db.write { db in
+            _ = try DBTransaction.deleteOne(db, key: id)
+        }
+        await CloudKitSyncEngine.shared.enqueueDelete(
+            recordType: .transaction,
+            rowId: id
+        )
+    }
+
     // MARK: - Queries
 
     func findByDateRange(from start: Date, to end: Date, accountId: String? = nil) async throws -> [DBTransaction] {

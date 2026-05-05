@@ -1,4 +1,5 @@
 import UIKit
+import CloudKit
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
 
@@ -6,7 +7,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        true
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    /// Silent push from CloudKit when our zone changes. Triggers a delta-pull.
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let notification = CKNotification(fromRemoteNotificationDictionary: userInfo)
+        guard notification?.subscriptionID != nil else {
+            completionHandler(.noData)
+            return
+        }
+        Task { @MainActor in
+            await CloudKitSyncEngine.shared.handleSilentPush(userInfo)
+            completionHandler(.newData)
+        }
     }
 
     func application(

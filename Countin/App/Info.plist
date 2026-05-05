@@ -23,7 +23,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPrivacyUsageDescription</key>
-	<string>Countin 將您的記帳資料儲存在本機資料庫，並（在 Phase 2 後）同步至您個人的 iCloud Private Database。</string>
+	<string>Countin 將您的記帳資料儲存在本機資料庫，並同步至您個人的 iCloud Private Database。</string>
+	<key>NSRemoteNotificationsUsageDescription</key>
+	<string>用於跨裝置同步記帳資料的靜默推播。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

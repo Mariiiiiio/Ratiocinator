@@ -4,14 +4,17 @@ import SwiftUI
 struct CountinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()
-    @State private var isBootstrapping = true
+    @State private var auth = AuthCoordinator.shared
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if isBootstrapping {
+                switch auth.session {
+                case .unknown:
                     BootstrapView()
-                } else {
+                case .signedOut:
+                    SignInView()
+                case .signedIn:
                     MainTabView()
                 }
             }
@@ -22,7 +25,12 @@ struct CountinApp: App {
                 } catch {
                     AppLogger.app.error("Bootstrap failed: \(error)")
                 }
-                isBootstrapping = false
+                await auth.bootstrap()
+            }
+            .task(id: auth.session) {
+                if case .signedIn = auth.session {
+                    await CloudKitSyncEngine.shared.bootstrap()
+                }
             }
         }
     }
