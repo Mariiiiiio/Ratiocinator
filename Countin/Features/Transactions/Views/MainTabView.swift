@@ -21,16 +21,11 @@ struct MainTabView: View {
             }
             .tag(AppState.Tab.transactions)
 
-            // Analytics tab placeholder — full UI in Phase 4
-            NavigationStack {
-                ContentUnavailableView("分析",
-                                        systemImage: "chart.bar.xaxis",
-                                        description: Text("即將推出"))
-            }
-            .tabItem {
-                Label("分析", systemImage: "chart.bar.xaxis")
-            }
-            .tag(AppState.Tab.analytics)
+            AnalyticsView()
+                .tabItem {
+                    Label("分析", systemImage: "chart.bar.xaxis")
+                }
+                .tag(AppState.Tab.analytics)
 
             SettingsView()
                 .tabItem {
