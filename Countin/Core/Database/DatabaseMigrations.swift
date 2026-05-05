@@ -26,6 +26,10 @@ enum DatabaseMigrations {
             try Self.dropEventIdFK(db)
         }
 
+        migrator.registerMigration("v5_budgets") { db in
+            try Self.addBudgetsTable(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -150,6 +154,35 @@ enum DatabaseMigrations {
         try db.execute(sql: "CREATE INDEX transactions_accountDate ON transactions(accountId, transactionDate)")
         try db.execute(sql: "CREATE INDEX transactions_confirmed ON transactions(isConfirmed)")
         try db.execute(sql: "CREATE INDEX transactions_syncStatus ON transactions(syncStatus)")
+    }
+
+    // MARK: - V5: Budgets
+
+    /// Monthly per-category budgets. `categoryId` nullable — null means "total
+    /// budget across all expense categories". `monthlyAmount` is fixed per
+    /// budget; the current period is always the calendar month at query time.
+    /// Includes CloudKit metadata columns so sync engine treats it like other
+    /// synced tables.
+    private static func addBudgetsTable(_ db: Database) throws {
+        try db.create(table: "budgets") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("categoryId", .text).references("categories")
+            t.column("monthlyAmount", .double).notNull()
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        // Ensure one budget per category (null categoryId stays single-instance via app logic).
+        try db.create(
+            index: "budgets_category_unique",
+            on: "budgets",
+            columns: ["categoryId"],
+            options: .unique
+        )
+        try db.create(index: "budgets_syncStatus", on: "budgets", columns: ["syncStatus"])
     }
 
     // MARK: - V1 Schema

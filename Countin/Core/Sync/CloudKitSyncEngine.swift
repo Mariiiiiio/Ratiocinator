@@ -226,6 +226,13 @@ final class CloudKitSyncEngine {
             guard let row else { return nil }
             let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "categories", rowId: item.rowId)
             return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .budget:
+            let row: Budget? = try await dbManager.pool.read { db in
+                try Budget.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "budgets", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
         case .account, .card:
             // Account/Card mappers wired in Phase 3 once manual UI populates them.
             return nil
@@ -291,6 +298,9 @@ final class CloudKitSyncEngine {
                 case CKRecordType.category:
                     let model = try Category.fromCKRecord(record)
                     try await upsert(model, table: "categories", changeTag: record.recordChangeTag)
+                case CKRecordType.budget:
+                    let model = try Budget.fromCKRecord(record)
+                    try await upsert(model, table: "budgets", changeTag: record.recordChangeTag)
                 default:
                     AppLogger.app.warning("Unknown CK record type: \(record.recordType)")
                 }
@@ -323,7 +333,7 @@ final class CloudKitSyncEngine {
 
     private func deleteIfExists(rowId: String) async throws {
         try await dbManager.pool.write { db in
-            for table in ["transactions", "categories", "accounts", "cards"] {
+            for table in ["transactions", "categories", "accounts", "cards", "budgets"] {
                 try db.execute(
                     sql: "DELETE FROM \(table) WHERE id = ?",
                     arguments: [rowId]
@@ -338,6 +348,7 @@ final class CloudKitSyncEngine {
         case CKRecordType.category:    return "categories"
         case CKRecordType.account:     return "accounts"
         case CKRecordType.card:        return "cards"
+        case CKRecordType.budget:      return "budgets"
         default:                       return nil
         }
     }

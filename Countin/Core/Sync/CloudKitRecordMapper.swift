@@ -7,6 +7,7 @@ enum CKRecordType {
     static let category    = "Category"
     static let account     = "Account"
     static let card        = "Card"
+    static let budget      = "Budget"
 }
 
 // MARK: - DBTransaction
@@ -118,6 +119,39 @@ extension Category: SyncableRecord {
             isSystem: ((record["isSystem"] as? Int) ?? 1) == 1,
             sortOrder: (record["sortOrder"] as? Int) ?? 0,
             createdAt: createdAt
+        )
+    }
+}
+
+// MARK: - Budget
+
+extension Budget: SyncableRecord {
+    static var ckRecordType: String { CKRecordType.budget }
+
+    var rowID: String { id }
+
+    func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
+        let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
+        let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
+        record["monthlyAmount"] = monthlyAmount as CKRecordValue
+        record["createdAt"]     = createdAt as CKRecordValue
+        record["updatedAt"]     = updatedAt as CKRecordValue
+        if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
+        return record
+    }
+
+    static func fromCKRecord(_ record: CKRecord) throws -> Budget {
+        guard let monthlyAmount = record["monthlyAmount"] as? Double,
+              let createdAt = record["createdAt"] as? Date,
+              let updatedAt = record["updatedAt"] as? Date
+        else { throw CKMapperError.missingRequiredField(record: record.recordType) }
+
+        return Budget(
+            id: record.recordID.recordName,
+            categoryId: record["categoryId"] as? String,
+            monthlyAmount: monthlyAmount,
+            createdAt: createdAt,
+            updatedAt: updatedAt
         )
     }
 }
