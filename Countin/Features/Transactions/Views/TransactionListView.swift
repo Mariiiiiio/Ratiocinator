@@ -83,9 +83,11 @@ struct TransactionListView: View {
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
-                                    if let removed = vm.removeOptimistic(tx.id) {
-                                        pendingDelete = removed
-                                        HapticFeedback.warning.play()
+                                    withAnimation(DesignTokens.Motion.spring) {
+                                        if let removed = vm.removeOptimistic(tx.id) {
+                                            pendingDelete = removed
+                                            HapticFeedback.warning.play()
+                                        }
                                     }
                                 } label: {
                                     Label("刪除", systemImage: "trash")

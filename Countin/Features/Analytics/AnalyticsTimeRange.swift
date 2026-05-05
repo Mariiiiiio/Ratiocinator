@@ -1,19 +1,36 @@
 import Foundation
 
 /// User-facing time-range options for analytics views. Each case resolves to a
-/// concrete `(start, end)` window via `dateRange`.
-///
-/// Phase 5 introduces a Shortcuts-facing `TimeRange` AppEnum with similar cases
-/// — keeping these separate for now since the AppEnum has additional scope
-/// (today, yesterday, custom intervals) that we don't need for the initial UI.
-enum AnalyticsTimeRange: String, CaseIterable, Sendable, Identifiable {
+/// concrete `(start, end)` window via `dateRange`. `.custom` carries explicit
+/// bounds picked by the user via the date-range sheet.
+enum AnalyticsTimeRange: Sendable, Identifiable, Equatable, Hashable {
     case thisWeek
     case thisMonth
     case lastMonth
     case thisYear
     case allTime
+    case custom(start: Date, end: Date)
 
-    var id: String { rawValue }
+    /// Preset chips shown in the picker. `.custom` is rendered as a separate
+    /// trailing chip that opens a date-picker sheet.
+    static let presets: [AnalyticsTimeRange] = [.thisWeek, .thisMonth, .lastMonth, .thisYear, .allTime]
+
+    var id: String {
+        switch self {
+        case .thisWeek:                  return "thisWeek"
+        case .thisMonth:                 return "thisMonth"
+        case .lastMonth:                 return "lastMonth"
+        case .thisYear:                  return "thisYear"
+        case .allTime:                   return "allTime"
+        case .custom(let s, let e):
+            return "custom-\(s.timeIntervalSince1970)-\(e.timeIntervalSince1970)"
+        }
+    }
+
+    var isCustom: Bool {
+        if case .custom = self { return true }
+        return false
+    }
 
     var displayName: String {
         switch self {
@@ -22,6 +39,10 @@ enum AnalyticsTimeRange: String, CaseIterable, Sendable, Identifiable {
         case .lastMonth:  return "上月"
         case .thisYear:   return "今年"
         case .allTime:    return "全部"
+        case .custom(let start, let end):
+            let f = DateFormatter()
+            f.dateFormat = "M/d"
+            return "\(f.string(from: start)) – \(f.string(from: end))"
         }
     }
 
@@ -45,22 +66,27 @@ enum AnalyticsTimeRange: String, CaseIterable, Sendable, Identifiable {
             return (interval.start, interval.end)
         case .allTime:
             return nil
+        case .custom(let start, let end):
+            // Normalize end to end-of-day exclusive.
+            let normalizedEnd = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: end)) ?? end
+            return (cal.startOfDay(for: start), normalizedEnd)
         }
     }
 
-    /// The previous equivalent range, used for delta comparisons.
+    /// The previous equivalent range, used for delta comparisons. nil for
+    /// `.allTime` and `.custom` (no obvious "previous" period for those).
     var previousRange: (start: Date, end: Date)? {
         let cal = Calendar.current
         guard let current = dateRange else { return nil }
-        let duration = current.end.timeIntervalSince(current.start)
         let component: Calendar.Component
         switch self {
-        case .thisWeek:  component = .weekOfYear
-        case .thisMonth, .lastMonth: component = .month
-        case .thisYear:  component = .year
-        case .allTime:   return nil
+        case .thisWeek:               component = .weekOfYear
+        case .thisMonth, .lastMonth:  component = .month
+        case .thisYear:               component = .year
+        case .allTime, .custom:       return nil
         }
         guard let prevStart = cal.date(byAdding: component, value: -1, to: current.start) else {
+            let duration = current.end.timeIntervalSince(current.start)
             return (current.start.addingTimeInterval(-duration), current.start)
         }
         return (prevStart, current.start)

@@ -16,6 +16,9 @@ struct DashboardView: View {
                         )
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
+                        BudgetSummaryCard(progresses: vm.budgetProgresses)
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
+
                         RecentTransactionsView(transactions: vm.recentTransactions)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
                     }

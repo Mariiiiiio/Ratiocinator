@@ -6,14 +6,6 @@ struct SettingsView: View {
             List {
                 AccountSection()
 
-                Section("管理") {
-                    NavigationLink {
-                        BudgetListView()
-                    } label: {
-                        Label("預算", systemImage: "target")
-                    }
-                }
-
                 Section("關於") {
                     LabeledContent("版本", value: "1.0.0")
                     LabeledContent("資料儲存") {

@@ -15,7 +15,7 @@ import SwiftUI
 ///   4. In `onUndo`, restore the item
 struct UndoToast: View {
     let message: String
-    var duration: TimeInterval = 5
+    var duration: TimeInterval = 3
     let onUndo: () -> Void
     let onCommit: () -> Void
 
@@ -23,7 +23,7 @@ struct UndoToast: View {
     @State private var task: Task<Void, Never>?
 
     init(message: String,
-         duration: TimeInterval = 5,
+         duration: TimeInterval = 3,
          onUndo: @escaping () -> Void,
          onCommit: @escaping () -> Void) {
         self.message = message
