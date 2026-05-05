@@ -44,6 +44,15 @@ struct SignInView: View {
                     .foregroundStyle(DesignTokens.Color.textTertiary)
                     .multilineTextAlignment(.center)
                     .padding(.top, DesignTokens.Spacing.xs)
+
+                #if DEBUG
+                Button("略過登入（DEBUG）") {
+                    Task { await auth.signInAsDebugUser() }
+                }
+                .font(DesignTokens.Typography.caption)
+                .foregroundStyle(DesignTokens.Color.textTertiary)
+                .padding(.top, DesignTokens.Spacing.sm)
+                #endif
             }
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.bottom, DesignTokens.Spacing.xl)

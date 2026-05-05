@@ -39,6 +39,18 @@ final class AuthCoordinator {
                 return
             }
 
+            // Debug users skip Apple's credential-state check — they're synthetic
+            // identities created via signInAsDebugUser() for simulator testing.
+            #if DEBUG
+            if userID.hasPrefix(Self.debugUserPrefix) {
+                let name  = (try? keychain.loadString(tag: KeychainService.Tags.appleUserName))?.nonEmpty
+                let email = (try? keychain.loadString(tag: KeychainService.Tags.appleUserEmail))?.nonEmpty
+                session = .signedIn(UserSession(id: userID, name: name, email: email, signedInAt: Date()))
+                AppLogger.app.info("Auth bootstrap: debug session restored")
+                return
+            }
+            #endif
+
             let state = await signInService.currentCredentialState(userID: userID)
             switch state {
             case .authorized:
@@ -58,6 +70,32 @@ final class AuthCoordinator {
             session = .signedOut
         }
     }
+
+    #if DEBUG
+    static let debugUserPrefix = "DEBUG_"
+
+    /// DEBUG-only: bypasses Sign in with Apple by creating a synthetic local user.
+    /// CloudKit calls will fail (no iCloud account) but local DB operations work
+    /// fine — useful for testing the manual entry flow on simulators where SIWA
+    /// is flaky. Errors from the sync engine are logged but non-fatal.
+    func signInAsDebugUser() async {
+        let id = "\(Self.debugUserPrefix)local"
+        do {
+            try keychain.saveString(tag: KeychainService.Tags.appleUserID, value: id)
+            try keychain.saveString(tag: KeychainService.Tags.appleUserName, value: "Debug User")
+            try keychain.saveString(tag: KeychainService.Tags.appleUserEmail, value: "debug@countin.local")
+            session = .signedIn(UserSession(
+                id: id,
+                name: "Debug User",
+                email: "debug@countin.local",
+                signedInAt: Date()
+            ))
+            AppLogger.app.info("Signed in as debug user")
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+    #endif
 
     // MARK: - Sign In
 
