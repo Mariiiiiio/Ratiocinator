@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TransactionDetailView: View {
     let transaction: DBTransaction
+    @State private var editTarget: DBTransaction?
 
     var body: some View {
         List {
@@ -61,6 +62,14 @@ struct TransactionDetailView: View {
         }
         .navigationTitle("交易詳情")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("編輯") { editTarget = transaction }
+            }
+        }
+        .sheet(item: $editTarget) { target in
+            AddTransactionView(editing: target)
+        }
     }
 }
 

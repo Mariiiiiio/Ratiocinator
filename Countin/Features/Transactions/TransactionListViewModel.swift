@@ -52,4 +52,27 @@ final class TransactionListViewModel {
     func refresh() async {
         await load()
     }
+
+    // MARK: - Optimistic mutations (used by swipe actions + UndoToast)
+
+    /// Removes the row from the in-memory list immediately. The actual repo
+    /// delete happens after the UndoToast timer expires (caller's responsibility).
+    func removeOptimistic(_ id: String) -> DBTransaction? {
+        guard let removed = transactions.first(where: { $0.id == id }) else { return nil }
+        transactions.removeAll { $0.id == id }
+        return removed
+    }
+
+    /// Restores a previously-optimistically-removed row (UndoToast tap).
+    func restore(_ tx: DBTransaction) {
+        guard !transactions.contains(where: { $0.id == tx.id }) else { return }
+        transactions.append(tx)
+        transactions.sort { $0.transactionDate > $1.transactionDate }
+    }
+
+    /// Permanently deletes (called when UndoToast timer expires).
+    func commitDelete(_ id: String) async {
+        do { try await repo.delete(id) }
+        catch { AppLogger.ui.error("commitDelete failed: \(error.localizedDescription)") }
+    }
 }

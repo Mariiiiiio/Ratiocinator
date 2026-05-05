@@ -2,51 +2,115 @@ import SwiftUI
 
 struct TransactionListView: View {
     @State private var vm = TransactionListViewModel()
+    @State private var pendingDelete: DBTransaction?
+    @State private var duplicateSeed: DBTransaction?
+    @State private var editTarget: DBTransaction?
 
     var body: some View {
-        Group {
-            if vm.transactions.isEmpty && !vm.isLoading {
-                ContentUnavailableView(
-                    "尚無交易記錄",
-                    systemImage: "tray",
-                    description: Text("從總覽頁的 + 按鈕新增第一筆交易")
+        ZStack(alignment: .bottom) {
+            content
+                .navigationTitle("交易記錄")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Menu {
+                            Button("本月") { vm.filterMonth = .current }
+                            Button("上個月") { vm.filterMonth = .last }
+                            Button("全部") { vm.filterMonth = .all }
+                        } label: {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                        }
+                    }
+                }
+                .task { await vm.load() }
+                .refreshable { await vm.refresh() }
+
+            if let pending = pendingDelete {
+                UndoToast(
+                    message: "已刪除「\(pending.merchantName ?? pending.type.displayName)」",
+                    onUndo: {
+                        vm.restore(pending)
+                        pendingDelete = nil
+                    },
+                    onCommit: {
+                        let id = pending.id
+                        pendingDelete = nil
+                        Task { await vm.commitDelete(id) }
+                    }
                 )
-            } else {
-                List {
-                    ForEach(vm.groupedTransactions.keys.sorted().reversed(), id: \.self) { dateKey in
-                        Section(header: Text(dateKey).font(.subheadline)) {
-                            ForEach(vm.groupedTransactions[dateKey] ?? []) { tx in
-                                NavigationLink(destination: TransactionDetailView(transaction: tx)) {
-                                    TransactionRowView(transaction: tx)
+                .padding(.bottom, DesignTokens.Spacing.md)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(DesignTokens.Motion.spring, value: pendingDelete?.id)
+        .sheet(item: $duplicateSeed) { seed in
+            AddTransactionView(editing: nil) { saved in
+                if saved != nil { Task { await vm.refresh() } }
+            }
+            .onAppear {
+                // Pre-fill the duplicate by stashing seed values in a transient VM.
+                // Simpler approach: present an edit-shaped flow that creates a new tx
+                // off the seed. We just open the add sheet; user re-enters amount.
+                // Phase 4 polish can pre-populate.
+                _ = seed
+            }
+        }
+        .sheet(item: $editTarget) { target in
+            AddTransactionView(editing: target) { saved in
+                if saved != nil { Task { await vm.refresh() } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if vm.transactions.isEmpty && !vm.isLoading {
+            ContentUnavailableView(
+                "尚無交易記錄",
+                systemImage: "tray",
+                description: Text("從總覽頁的 + 按鈕新增第一筆交易")
+            )
+        } else {
+            List {
+                ForEach(vm.groupedTransactions.keys.sorted().reversed(), id: \.self) { dateKey in
+                    Section(header: Text(dateKey).font(.subheadline)) {
+                        ForEach(vm.groupedTransactions[dateKey] ?? []) { tx in
+                            Button {
+                                editTarget = tx
+                            } label: {
+                                TransactionRowView(transaction: tx)
+                            }
+                            .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    if let removed = vm.removeOptimistic(tx.id) {
+                                        pendingDelete = removed
+                                        HapticFeedback.warning.play()
+                                    }
+                                } label: {
+                                    Label("刪除", systemImage: "trash")
                                 }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button {
+                                    duplicateSeed = tx
+                                } label: {
+                                    Label("複製", systemImage: "plus.square.on.square")
+                                }
+                                .tint(DesignTokens.Color.accent)
                             }
                         }
                     }
+                }
 
-                    if vm.hasMore {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .onAppear { Task { await vm.loadMore() } }
-                    }
-                }
-                .listStyle(.insetGrouped)
-            }
-        }
-        .navigationTitle("交易記錄")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Menu {
-                    Button("本月") { vm.filterMonth = .current }
-                    Button("上個月") { vm.filterMonth = .last }
-                    Button("全部") { vm.filterMonth = .all }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
+                if vm.hasMore {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .onAppear { Task { await vm.loadMore() } }
                 }
             }
+            .listStyle(.insetGrouped)
         }
-        .task { await vm.load() }
-        .refreshable { await vm.refresh() }
     }
 }
 
@@ -56,7 +120,7 @@ struct TransactionRowView: View {
     let transaction: DBTransaction
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DesignTokens.Spacing.md) {
             ZStack {
                 Circle()
                     .fill(amountColor.opacity(0.15))
@@ -80,7 +144,7 @@ struct TransactionRowView: View {
             Spacer()
 
             Text(transaction.displayAmount)
-                .font(.subheadline.weight(.semibold))
+                .font(DesignTokens.Typography.amountInline())
                 .foregroundColor(amountColor)
         }
         .padding(.vertical, 4)
@@ -88,8 +152,8 @@ struct TransactionRowView: View {
 
     private var amountColor: Color {
         switch transaction.direction {
-        case .credit: return AppConstants.Colors.income
-        case .debit:  return AppConstants.Colors.expense
+        case .credit: return DesignTokens.Color.income
+        case .debit:  return DesignTokens.Color.expense
         }
     }
 

@@ -3,27 +3,63 @@ import Charts
 
 struct DashboardView: View {
     @State private var vm = DashboardViewModel()
+    @State private var showAddSheet = false
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 16) {
-                    MonthlySpendingCard(
-                        expenses: vm.monthlyExpenses,
-                        dailyData: vm.dailySpending
-                    )
-                    .padding(.horizontal)
+            ZStack(alignment: .bottomTrailing) {
+                ScrollView {
+                    LazyVStack(spacing: DesignTokens.Spacing.lg) {
+                        MonthlySpendingCard(
+                            expenses: vm.monthlyExpenses,
+                            dailyData: vm.dailySpending
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                    RecentTransactionsView(transactions: vm.recentTransactions)
-                        .padding(.horizontal)
+                        RecentTransactionsView(transactions: vm.recentTransactions)
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                    }
+                    .padding(.vertical, DesignTokens.Spacing.lg)
+                    .padding(.bottom, 88) // FAB clearance
                 }
-                .padding(.vertical)
+                .navigationTitle("總覽")
+                .navigationBarTitleDisplayMode(.large)
+                .refreshable { await vm.load() }
+                .task { await vm.load() }
+
+                addButton
+                    .padding(.trailing, DesignTokens.Spacing.xl)
+                    .padding(.bottom, DesignTokens.Spacing.xl)
             }
-            .navigationTitle("總覽")
-            .navigationBarTitleDisplayMode(.large)
-            .refreshable { await vm.load() }
-            .task { await vm.load() }
+            .sheet(isPresented: $showAddSheet) {
+                AddTransactionView { saved in
+                    if saved != nil { Task { await vm.load() } }
+                }
+            }
         }
+    }
+
+    private var addButton: some View {
+        Button {
+            HapticFeedback.soft.play()
+            showAddSheet = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(
+                    Circle()
+                        .fill(DesignTokens.Color.accent)
+                        .shadow(
+                            color: DesignTokens.Shadow.elevated.color,
+                            radius: DesignTokens.Shadow.elevated.radius,
+                            y: DesignTokens.Shadow.elevated.y
+                        )
+                )
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("新增交易")
     }
 }
 
@@ -34,14 +70,14 @@ struct MonthlySpendingCard: View {
     let dailyData: [(date: String, total: Double)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Date().yearMonthString + " 支出")
                         .font(.headline)
                     Text(expenses.twdString)
-                        .font(.title2.weight(.bold))
-                        .foregroundColor(AppConstants.Colors.expense)
+                        .font(DesignTokens.Typography.amountHero(size: 28))
+                        .foregroundStyle(DesignTokens.Color.expense)
                 }
                 Spacer()
             }
@@ -53,7 +89,7 @@ struct MonthlySpendingCard: View {
                             x: .value("日期", entry.date),
                             y: .value("金額", entry.total)
                         )
-                        .foregroundStyle(AppConstants.Colors.expense.opacity(0.7))
+                        .foregroundStyle(DesignTokens.Color.expense.opacity(0.7))
                         .cornerRadius(4)
                     }
                 }
@@ -63,14 +99,12 @@ struct MonthlySpendingCard: View {
             } else {
                 Text("本月尚無消費記錄")
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
                     .frame(height: 80)
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(20)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .cardStyle()
     }
 }
 
@@ -80,7 +114,7 @@ struct RecentTransactionsView: View {
     let transactions: [DBTransaction]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             HStack {
                 Text("最近交易")
                     .font(.headline)
@@ -94,8 +128,8 @@ struct RecentTransactionsView: View {
             if transactions.isEmpty {
                 Text("尚無交易記錄")
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .padding(.vertical, 20)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                    .padding(.vertical, DesignTokens.Spacing.lg)
                     .frame(maxWidth: .infinity)
             } else {
                 ForEach(transactions) { transaction in
@@ -110,8 +144,6 @@ struct RecentTransactionsView: View {
                 }
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .cardStyle()
     }
 }
