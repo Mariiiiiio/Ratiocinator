@@ -2,9 +2,9 @@ import Foundation
 @preconcurrency import GRDB
 
 /// A recurring service the user pays for: Netflix, Spotify, iCloud+, ChatGPT,
-/// gym membership, etc. The user maintains this list manually; the app does
-/// not auto-create transactions on billing days — instead it sends a reminder
-/// notification a day before so the user can decide whether to log the charge.
+/// gym membership, etc. The user maintains this list manually; the app can
+/// auto-create confirmed transactions for elapsed billing dates and still
+/// schedule reminders for upcoming renewals.
 struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable {
     static let databaseTableName = "subscriptions"
 
@@ -117,6 +117,27 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
         case .yearly:
             return nextYearlyBilling(after: now, calendar: cal)
         }
+    }
+
+    /// Most recent scheduled billing date in the current calendar month,
+    /// provided that date has already elapsed. Used when a subscription is
+    /// first created so the current month's already-paid charge appears in
+    /// transaction history without waiting until next month.
+    func latestBillingDateInCurrentMonth(onOrBefore now: Date = Date()) -> Date? {
+        guard status == .active else { return nil }
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.year, .month], from: now)
+        guard let year = comps.year, let month = comps.month else { return nil }
+
+        if cycle == .yearly, billingMonth != month {
+            return nil
+        }
+
+        guard let billingDate = clampedDate(year: year, month: month, day: billingDay, calendar: cal),
+              billingDate <= now else {
+            return nil
+        }
+        return billingDate
     }
 
     private func nextMonthlyBilling(after now: Date, calendar cal: Calendar) -> Date? {

@@ -38,6 +38,16 @@ struct DashboardView: View {
                 .navigationBarTitleDisplayMode(.large)
                 .refreshable { await vm.load() }
                 .task { await vm.load() }
+                .onAppear { Task { await vm.load() } }
+                .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in
+                    Task { await vm.load() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .countinBudgetsChanged)) { _ in
+                    Task { await vm.load() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .countinSubscriptionsChanged)) { _ in
+                    Task { await vm.load() }
+                }
 
                 addButton
                     .padding(.trailing, DesignTokens.Spacing.xl)

@@ -111,9 +111,19 @@ final class SubscriptionService: @unchecked Sendable {
         now: Date,
         txRepo: TransactionRepository
     ) async {
+        guard !sub.isInTrial else { return }
+
         var checkpoint = sub.lastBilledAt ?? sub.startedAt
         var newCheckpoint: Date?
         var loggedCount = 0
+
+        if sub.lastBilledAt == nil,
+           let initialBilling = sub.latestBillingDateInCurrentMonth(onOrBefore: now) {
+            guard await logBilling(sub, at: initialBilling, txRepo: txRepo) else { return }
+            checkpoint = initialBilling
+            newCheckpoint = initialBilling
+            loggedCount += 1
+        }
 
         for _ in 0..<24 {
             guard let nextBilling = sub.nextBillingDate(after: checkpoint),
@@ -129,27 +139,8 @@ final class SubscriptionService: @unchecked Sendable {
                 continue
             }
 
-            do {
-                let tx = DBTransaction(
-                    categoryId: sub.categoryId,
-                    type: .expense,
-                    amount: sub.amount,
-                    currency: sub.currency,
-                    direction: .debit,
-                    merchantName: sub.name,
-                    description: "訂閱費",
-                    transactionDate: nextBilling,
-                    isConfirmed: true,
-                    confidenceScore: 1.0,
-                    parsingTier: .manual,
-                    contentHash: UUID().uuidString
-                )
-                _ = try await txRepo.create(tx)
-                loggedCount += 1
-            } catch {
-                AppLogger.app.error("processBillings: failed to log \(sub.name) for \(nextBilling): \(error.localizedDescription)")
-                return
-            }
+            guard await logBilling(sub, at: nextBilling, txRepo: txRepo) else { return }
+            loggedCount += 1
 
             checkpoint = nextBilling
             newCheckpoint = nextBilling
@@ -165,6 +156,34 @@ final class SubscriptionService: @unchecked Sendable {
             } catch {
                 AppLogger.app.error("processBillings: failed to persist checkpoint for \(sub.name): \(error.localizedDescription)")
             }
+        }
+    }
+
+    private func logBilling(
+        _ sub: Subscription,
+        at date: Date,
+        txRepo: TransactionRepository
+    ) async -> Bool {
+        do {
+            let tx = DBTransaction(
+                categoryId: sub.categoryId,
+                type: .expense,
+                amount: sub.amount,
+                currency: sub.currency,
+                direction: .debit,
+                merchantName: sub.name,
+                description: "訂閱費",
+                transactionDate: date,
+                isConfirmed: true,
+                confidenceScore: 1.0,
+                parsingTier: .manual,
+                contentHash: "subscription:\(sub.id):\(Int(date.timeIntervalSince1970))"
+            )
+            _ = try await txRepo.create(tx)
+            return true
+        } catch {
+            AppLogger.app.error("processBillings: failed to log \(sub.name) for \(date): \(error.localizedDescription)")
+            return false
         }
     }
 }

@@ -105,6 +105,12 @@ struct BudgetDetailView: View {
         }
         .task { await vm.load() }
         .refreshable { await vm.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in
+            Task { await vm.load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .countinBudgetsChanged)) { _ in
+            Task { await vm.load() }
+        }
         .sheet(isPresented: $showEditBudget) {
             BudgetEditView(editing: vm.budget) { _ in
                 Task { await vm.load() }

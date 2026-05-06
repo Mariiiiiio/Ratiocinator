@@ -86,5 +86,4 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.tests
-        INFOPLIST_FILE: ""
-
+        GENERATE_INFOPLIST_FILE: YES

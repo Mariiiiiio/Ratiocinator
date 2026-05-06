@@ -9,9 +9,16 @@ final class DatabaseManagerTests: XCTestCase {
         let tables = try db.pool.read { db in
             try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
         }
-        let expected = ["accounts", "cards", "categories", "dailySnapshots",
-                        "parserTemplates", "reviewQueue", "syncJobs", "syncLogs",
-                        "transactionEvents", "transactions", "users"]
+        let expected = [
+            "accounts",
+            "budgets",
+            "cards",
+            "categories",
+            "dailySnapshots",
+            "subscriptions",
+            "syncQueue",
+            "transactions"
+        ]
         for table in expected {
             XCTAssertTrue(tables.contains(table), "Missing table: \(table)")
         }
@@ -25,17 +32,19 @@ final class DatabaseManagerTests: XCTestCase {
         XCTAssertGreaterThan(count, 5)
     }
 
-    func test_userCRUD() async throws {
+    func test_manualSchema_hasBudgetAndSubscriptionColumns() async throws {
         let db = try DatabaseManager.makeInMemory()
-        let repo = AccountRepository(db: db)
 
-        var user = User(email: "test@example.com", displayName: "Test User")
-        _ = try await db.write { db in try user.insert(db) }
-
-        let fetched = try await db.read { db in
-            try User.fetchOne(db, key: user.id)
+        let budgetColumns = try await db.read { db in
+            try String.fetchAll(db, sql: "SELECT name FROM pragma_table_info('budgets')")
         }
-        XCTAssertNotNil(fetched)
-        XCTAssertEqual(fetched?.email, "test@example.com")
+        let subscriptionColumns = try await db.read { db in
+            try String.fetchAll(db, sql: "SELECT name FROM pragma_table_info('subscriptions')")
+        }
+
+        XCTAssertTrue(budgetColumns.contains("resetDayOfMonth"))
+        XCTAssertTrue(budgetColumns.contains("syncStatus"))
+        XCTAssertTrue(subscriptionColumns.contains("lastBilledAt"))
+        XCTAssertTrue(subscriptionColumns.contains("billingDay"))
     }
 }

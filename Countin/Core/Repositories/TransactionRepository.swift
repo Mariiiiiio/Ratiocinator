@@ -22,6 +22,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             table: "transactions"
         )
         await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
+        NotificationCenter.default.post(name: .countinTransactionsChanged, object: model.id)
         return model
     }
 
@@ -35,6 +36,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             table: "transactions"
         )
         await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
+        NotificationCenter.default.post(name: .countinTransactionsChanged, object: model.id)
         return model
     }
 
@@ -46,6 +48,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             recordType: .transaction,
             rowId: id
         )
+        NotificationCenter.default.post(name: .countinTransactionsChanged, object: id)
     }
 
     // MARK: - Filtered query (TransactionListView)

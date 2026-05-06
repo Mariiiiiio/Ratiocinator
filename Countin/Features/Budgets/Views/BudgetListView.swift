@@ -53,6 +53,12 @@ struct BudgetListView: View {
             }
         }
         .navigationTitle("預算")
+        .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in
+            Task { await vm.load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .countinBudgetsChanged)) { _ in
+            Task { await vm.load() }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
