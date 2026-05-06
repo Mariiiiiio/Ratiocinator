@@ -10,6 +10,13 @@ struct DashboardView: View {
             ZStack(alignment: .bottomTrailing) {
                 ScrollView {
                     LazyVStack(spacing: DesignTokens.Spacing.lg) {
+                        CashFlowSummaryCard(
+                            income: vm.monthlyIncome,
+                            expenses: vm.monthlyExpenses,
+                            remaining: vm.remainingThisMonth
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
+
                         MonthlySpendingCard(
                             expenses: vm.monthlyExpenses,
                             dailyData: vm.dailySpending
@@ -82,6 +89,61 @@ struct DashboardView: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("新增交易")
+    }
+}
+
+// MARK: - Cash Flow Summary
+
+private struct CashFlowSummaryCard: View {
+    let income: Double
+    let expenses: Double
+    let remaining: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            HStack {
+                Text("本月現金流")
+                    .font(.headline)
+                Spacer()
+                Text(remaining >= 0 ? "可用餘額" : "本月超支")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(remaining >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
+            }
+
+            Text(remaining.twdString)
+                .font(DesignTokens.Typography.amountHero(size: 34))
+                .foregroundStyle(remaining >= 0 ? DesignTokens.Color.textPrimary : DesignTokens.Color.expense)
+                .contentTransition(.numericText())
+
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                metric(title: "收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
+                metric(title: "支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
+            }
+        }
+        .cardStyle()
+    }
+
+    private func metric(title: String, value: Double, color: Color, icon: String) -> some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(color)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(color.opacity(0.14)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Text(value.twdString)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(DesignTokens.Spacing.sm)
+        .background(DesignTokens.Color.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input, style: .continuous))
     }
 }
 

@@ -3,7 +3,7 @@ import SwiftUI
 /// The flagship manual-entry sheet. Optimised for <3-second add:
 ///   1. Amount field auto-focused on the calculator keypad
 ///   2. Category chips immediately below
-///   3. Optional merchant / date / note tucked in a collapsed details section
+///   3. Merchant / item / date / note available immediately without extra taps
 ///   4. Save buttons in thumb-reach at the bottom
 ///
 /// Use as a `.sheet` from any host. Pass an existing transaction to edit;
@@ -14,7 +14,7 @@ struct AddTransactionView: View {
     var onComplete: ((DBTransaction?) -> Void)?
 
     @State private var vm = AddTransactionViewModel()
-    @State private var showDetails: Bool = false
+    @State private var showDetails: Bool = true
     @Environment(\.dismiss) private var dismiss
 
     init(editing: DBTransaction? = nil, onComplete: ((DBTransaction?) -> Void)? = nil) {
@@ -104,7 +104,7 @@ struct AddTransactionView: View {
         .buttonStyle(.pressable)
     }
 
-    // MARK: - Details (collapsed by default)
+    // MARK: - Details
 
     private var detailsSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -112,7 +112,7 @@ struct AddTransactionView: View {
                 withAnimation(DesignTokens.Motion.spring) { showDetails.toggle() }
             } label: {
                 HStack {
-                    Text(showDetails ? "收合詳情" : "新增備註 / 商家 / 日期")
+                    Text(showDetails ? "收合備註 / 商家 / 日期" : "顯示備註 / 商家 / 日期")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(DesignTokens.Color.accent)
                     Spacer()

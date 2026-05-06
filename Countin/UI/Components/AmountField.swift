@@ -56,6 +56,12 @@ struct AmountField: View {
             keypad
                 .padding(.horizontal, DesignTokens.Spacing.lg)
         }
+        .onAppear {
+            syncDisplayFromExternalAmount(amount)
+        }
+        .onChange(of: amount) { _, newValue in
+            syncDisplayFromExternalAmount(newValue)
+        }
     }
 
     // MARK: - Keypad
@@ -204,5 +210,13 @@ struct AmountField: View {
             total = live
         }
         amount = total
+    }
+
+    private func syncDisplayFromExternalAmount(_ value: Double) {
+        guard pendingOp == nil else { return }
+        guard abs(parsedDisplay - value) > 0.0001 else { return }
+        displayText = formatted(max(0, value))
+        accumulator = 0
+        justEvaluated = false
     }
 }

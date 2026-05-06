@@ -6,6 +6,7 @@ import Observation
 final class DashboardViewModel {
 
     var monthlyExpenses: Double = 0
+    var monthlyIncome: Double = 0
     var recentTransactions: [DBTransaction] = []
     var dailySpending: [(date: String, total: Double)] = []
     var budgetProgresses: [BudgetService.BudgetProgress] = []
@@ -14,6 +15,10 @@ final class DashboardViewModel {
     var subscriptionMonthlyTotal: Double = 0
     var isLoading = false
     var error: String?
+
+    var remainingThisMonth: Double {
+        monthlyIncome - monthlyExpenses
+    }
 
     private let transactionRepo = TransactionRepository()
     private let categoryRepo = CategoryRepository()
@@ -30,6 +35,7 @@ final class DashboardViewModel {
         error = nil
         do {
             async let expenses = transactionRepo.currentMonthExpenses()
+            async let income   = transactionRepo.currentMonthIncome()
             async let recent   = transactionRepo.findConfirmed(limit: 10)
             async let daily    = transactionRepo.dailySpendingThisMonth()
             async let budgets  = budgetService.currentMonthProgress()
@@ -37,7 +43,7 @@ final class DashboardViewModel {
             async let subs     = subscriptionService.activeSubscriptions()
             async let subTotal = subscriptionService.currentMonthlyTotal()
 
-            (monthlyExpenses, recentTransactions) = try await (expenses, recent)
+            (monthlyExpenses, monthlyIncome, recentTransactions) = try await (expenses, income, recent)
             dailySpending = try await daily
             budgetProgresses = try await budgets
             categories = try await cats

@@ -155,6 +155,16 @@ final class TransactionRepository: Repository, @unchecked Sendable {
         )
     }
 
+    func currentMonthIncome() async throws -> Double {
+        let now = Date()
+        let cal = Calendar.current
+        return try await monthlyTotal(
+            year: cal.component(.year, from: now),
+            month: cal.component(.month, from: now),
+            types: [.income, .refund]
+        )
+    }
+
     func findPotentialDuplicates(
         amount: Double,
         date: Date,

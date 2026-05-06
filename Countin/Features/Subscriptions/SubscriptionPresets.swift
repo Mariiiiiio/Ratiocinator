@@ -1,8 +1,12 @@
 import Foundation
 
-/// Curated list of common subscription services in Taiwan, with sensible
-/// default amounts. Tapping a preset pre-fills the form; the user can still
-/// edit any field (amounts vary by plan tier).
+/// Curated list of common subscription services in Taiwan.
+///
+/// Prices are intentionally conservative defaults:
+/// - Taiwan official TWD prices are stored as exact TWD amounts where available.
+/// - USD-billed services use the official monthly USD price converted at a
+///   practical NT$32/USD planning rate, then rounded to a clean NT$ amount.
+///   Actual card statements can vary with exchange rate and foreign transaction fee.
 struct SubscriptionPreset: Identifiable, Sendable {
     let id: String       // also used as display name
     let name: String
@@ -29,24 +33,24 @@ struct SubscriptionPreset: Identifiable, Sendable {
 
 enum SubscriptionPresets {
     /// Common subscriptions in Taiwan, ordered roughly by popularity.
-    /// Amounts are starting-tier defaults — users will overwrite if on a
-    /// different plan (e.g. ChatGPT Pro NT$6,500 vs Plus NT$650).
     static let all: [SubscriptionPreset] = [
         // AI / productivity
-        .init(name: "ChatGPT Plus",      defaultAmount: 650,  icon: "brain",                url: "https://chatgpt.com"),
-        .init(name: "Claude Pro",        defaultAmount: 650,  icon: "sparkles",             url: "https://claude.ai"),
-        .init(name: "GitHub Copilot",    defaultAmount: 320,  icon: "chevron.left.slash.chevron.right", url: "https://github.com/features/copilot"),
-        .init(name: "Notion",            defaultAmount: 320,  icon: "doc.text",             url: "https://notion.so"),
+        .init(name: "ChatGPT Plus",      defaultAmount: 650,  icon: "brain",                url: "https://chatgpt.com"), // USD 20/mo
+        .init(name: "Claude Pro",        defaultAmount: 650,  icon: "sparkles",             url: "https://claude.ai"),   // USD 20/mo
+        .init(name: "GitHub Copilot Pro", defaultAmount: 320, icon: "chevron.left.slash.chevron.right", url: "https://github.com/features/copilot"), // USD 10/mo
+        .init(name: "Notion Plus",       defaultAmount: 320,  icon: "doc.text",             url: "https://notion.so"),   // USD 10/mo
 
         // Streaming
-        .init(name: "Netflix",           defaultAmount: 270,  icon: "play.tv",              url: "https://netflix.com"),
-        .init(name: "Disney+",           defaultAmount: 270,  icon: "play.tv.fill",         url: "https://disneyplus.com"),
-        .init(name: "YouTube Premium",   defaultAmount: 179,  icon: "play.rectangle",       url: "https://youtube.com/premium"),
+        .init(name: "YouTube Premium",   defaultAmount: 199,  icon: "play.rectangle",       url: "https://youtube.com/premium"),
+        .init(name: "YouTube Premium Lite", defaultAmount: 119, icon: "play.rectangle",     url: "https://youtube.com/premium"),
+        .init(name: "Disney+ Standard",  defaultAmount: 285,  icon: "play.tv.fill",         url: "https://disneyplus.com"),
+        .init(name: "Disney+ Premium",   defaultAmount: 335,  icon: "play.tv.fill",         url: "https://disneyplus.com"),
+        .init(name: "Netflix Standard",  defaultAmount: 390,  icon: "play.tv",              url: "https://netflix.com"),
 
         // Music
-        .init(name: "Spotify",           defaultAmount: 149,  icon: "music.note",           url: "https://spotify.com"),
-        .init(name: "Apple Music",       defaultAmount: 170,  icon: "music.note",           url: "https://music.apple.com"),
-        .init(name: "KKBOX",             defaultAmount: 149,  icon: "music.quarternote.3",  url: "https://kkbox.com"),
+        .init(name: "Spotify Individual", defaultAmount: 168, icon: "music.note",           url: "https://spotify.com"),
+        .init(name: "Apple Music",       defaultAmount: 165,  icon: "music.note",           url: "https://music.apple.com"),
+        .init(name: "KKBOX",             defaultAmount: 159,  icon: "music.quarternote.3",  url: "https://kkbox.com"),
 
         // Apple
         .init(name: "iCloud+ 200GB",     defaultAmount: 90,   icon: "icloud",               url: "https://apple.com/icloud"),
