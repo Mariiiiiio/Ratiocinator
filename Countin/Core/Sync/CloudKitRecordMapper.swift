@@ -3,11 +3,12 @@ import Foundation
 
 /// CloudKit record-type names, kept as constants so misspellings get caught at compile time.
 enum CKRecordType {
-    static let transaction = "Transaction"
-    static let category    = "Category"
-    static let account     = "Account"
-    static let card        = "Card"
-    static let budget      = "Budget"
+    static let transaction  = "Transaction"
+    static let category     = "Category"
+    static let account      = "Account"
+    static let card         = "Card"
+    static let budget       = "Budget"
+    static let subscription = "Subscription"
 }
 
 // MARK: - DBTransaction
@@ -158,6 +159,68 @@ extension Budget: SyncableRecord {
             resetDayOfMonth: (record["resetDayOfMonth"] as? Int) ?? 1,
             resetHour: (record["resetHour"] as? Int) ?? 0,
             resetMinute: (record["resetMinute"] as? Int) ?? 0,
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+// MARK: - Subscription
+
+extension Subscription: SyncableRecord {
+    static var ckRecordType: String { CKRecordType.subscription }
+
+    var rowID: String { id }
+
+    func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
+        let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
+        let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
+        record["name"]       = name as CKRecordValue
+        record["amount"]     = amount as CKRecordValue
+        record["currency"]   = currency as CKRecordValue
+        record["cycle"]      = cycle.rawValue as CKRecordValue
+        record["billingDay"] = billingDay as CKRecordValue
+        record["status"]     = status.rawValue as CKRecordValue
+        record["startedAt"]  = startedAt as CKRecordValue
+        record["createdAt"]  = createdAt as CKRecordValue
+        record["updatedAt"]  = updatedAt as CKRecordValue
+        if let billingMonth { record["billingMonth"] = billingMonth as CKRecordValue }
+        if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
+        if let trialEndsAt { record["trialEndsAt"] = trialEndsAt as CKRecordValue }
+        if let cancelledAt { record["cancelledAt"] = cancelledAt as CKRecordValue }
+        if let notes { record["notes"] = notes as CKRecordValue }
+        if let websiteUrl { record["websiteUrl"] = websiteUrl as CKRecordValue }
+        return record
+    }
+
+    static func fromCKRecord(_ record: CKRecord) throws -> Subscription {
+        guard let name = record["name"] as? String,
+              let amount = record["amount"] as? Double,
+              let currency = record["currency"] as? String,
+              let cycleRaw = record["cycle"] as? String,
+              let cycle = Cycle(rawValue: cycleRaw),
+              let statusRaw = record["status"] as? String,
+              let status = Status(rawValue: statusRaw),
+              let startedAt = record["startedAt"] as? Date,
+              let createdAt = record["createdAt"] as? Date,
+              let updatedAt = record["updatedAt"] as? Date
+        else { throw CKMapperError.missingRequiredField(record: record.recordType) }
+
+        return Subscription(
+            id: record.recordID.recordName,
+            name: name,
+            amount: amount,
+            currency: currency,
+            cycle: cycle,
+            billingDay: (record["billingDay"] as? Int) ?? 1,
+            billingMonth: record["billingMonth"] as? Int,
+            categoryId: record["categoryId"] as? String,
+            trialEndsAt: record["trialEndsAt"] as? Date,
+            status: status,
+            startedAt: startedAt,
+            cancelledAt: record["cancelledAt"] as? Date,
+            notes: record["notes"] as? String,
+            websiteUrl: record["websiteUrl"] as? String,
             createdAt: createdAt,
             updatedAt: updatedAt
         )

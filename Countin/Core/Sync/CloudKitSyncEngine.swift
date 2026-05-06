@@ -233,6 +233,13 @@ final class CloudKitSyncEngine {
             guard let row else { return nil }
             let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "budgets", rowId: item.rowId)
             return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .subscription:
+            let row: Subscription? = try await dbManager.pool.read { db in
+                try Subscription.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "subscriptions", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
         case .account, .card:
             // Account/Card mappers wired in Phase 3 once manual UI populates them.
             return nil
@@ -301,6 +308,9 @@ final class CloudKitSyncEngine {
                 case CKRecordType.budget:
                     let model = try Budget.fromCKRecord(record)
                     try await upsert(model, table: "budgets", changeTag: record.recordChangeTag)
+                case CKRecordType.subscription:
+                    let model = try Subscription.fromCKRecord(record)
+                    try await upsert(model, table: "subscriptions", changeTag: record.recordChangeTag)
                 default:
                     AppLogger.app.warning("Unknown CK record type: \(record.recordType)")
                 }
@@ -333,7 +343,7 @@ final class CloudKitSyncEngine {
 
     private func deleteIfExists(rowId: String) async throws {
         try await dbManager.pool.write { db in
-            for table in ["transactions", "categories", "accounts", "cards", "budgets"] {
+            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions"] {
                 try db.execute(
                     sql: "DELETE FROM \(table) WHERE id = ?",
                     arguments: [rowId]
@@ -344,12 +354,13 @@ final class CloudKitSyncEngine {
 
     private func tableName(for recordType: String) -> String? {
         switch recordType {
-        case CKRecordType.transaction: return "transactions"
-        case CKRecordType.category:    return "categories"
-        case CKRecordType.account:     return "accounts"
-        case CKRecordType.card:        return "cards"
-        case CKRecordType.budget:      return "budgets"
-        default:                       return nil
+        case CKRecordType.transaction:  return "transactions"
+        case CKRecordType.category:     return "categories"
+        case CKRecordType.account:      return "accounts"
+        case CKRecordType.card:         return "cards"
+        case CKRecordType.budget:       return "budgets"
+        case CKRecordType.subscription: return "subscriptions"
+        default:                        return nil
         }
     }
 }

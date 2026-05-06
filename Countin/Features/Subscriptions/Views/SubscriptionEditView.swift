@@ -1,0 +1,325 @@
+import SwiftUI
+
+/// Add or edit a single subscription. Captures name, amount, cycle, billing
+/// day (and month for yearly), category, optional trial-end date, status.
+struct SubscriptionEditView: View {
+    let editing: Subscription?
+    var onComplete: ((Subscription?) -> Void)?
+
+    @State private var name: String = ""
+    @State private var amount: Double = 0
+    @State private var cycle: Subscription.Cycle = .monthly
+    @State private var billingDay: Int = 1
+    @State private var billingMonth: Int = 1
+    @State private var hasTrial: Bool = false
+    @State private var trialEndsAt: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    @State private var status: Subscription.Status = .active
+    @State private var notes: String = ""
+    @State private var websiteUrl: String = ""
+    @State private var selectedCategoryId: String?
+    @State private var availableCategories: [Category] = []
+    @State private var isSaving = false
+    @State private var error: String?
+
+    @Environment(\.dismiss) private var dismiss
+    private let repo = SubscriptionRepository()
+    private let catRepo = CategoryRepository()
+
+    private var isEditing: Bool { editing != nil }
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        amount > 0 &&
+        !isSaving
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: DesignTokens.Spacing.lg) {
+                    AmountField(amount: $amount)
+
+                    formSection
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
+                }
+                .padding(.bottom, 120)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                saveBar
+                    .background(DesignTokens.Color.surfaceBackground.opacity(0.95))
+            }
+            .navigationTitle(isEditing ? "編輯訂閱" : "新增訂閱")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("取消") { dismiss() } }
+            }
+            .task { await bootstrap() }
+            .alert("儲存失敗", isPresented: errorBinding) {
+                Button("好") { error = nil }
+            } message: {
+                Text(error ?? "")
+            }
+        }
+    }
+
+    // MARK: - Form
+
+    private var formSection: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            field(label: "服務名稱", icon: "repeat.circle") {
+                TextField("如：ChatGPT、Netflix", text: $name)
+                    .padding(DesignTokens.Spacing.md)
+                    .background(DesignTokens.Color.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+            }
+
+            field(label: "週期", icon: "calendar") {
+                VStack(spacing: 0) {
+                    Picker("週期", selection: $cycle) {
+                        ForEach(Subscription.Cycle.allCases) { c in
+                            Text(c.displayName).tag(c)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(DesignTokens.Spacing.sm)
+
+                    Divider()
+
+                    Picker("扣款日", selection: $billingDay) {
+                        ForEach(1...31, id: \.self) { d in Text("\(d) 日").tag(d) }
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.md)
+                    .padding(.vertical, DesignTokens.Spacing.sm)
+
+                    if cycle == .yearly {
+                        Divider()
+                        Picker("扣款月", selection: $billingMonth) {
+                            ForEach(1...12, id: \.self) { m in Text("\(m) 月").tag(m) }
+                        }
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                    }
+                }
+                .background(DesignTokens.Color.surfaceElevated)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
+            }
+
+            field(label: "分類（選填）", icon: "tag") {
+                categoryGrid
+            }
+
+            field(label: "免費試用（選填）", icon: "gift") {
+                VStack(spacing: 0) {
+                    Toggle("此訂閱目前處於試用期", isOn: $hasTrial)
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                    if hasTrial {
+                        Divider()
+                        DatePicker(
+                            "試用結束日",
+                            selection: $trialEndsAt,
+                            in: Date()...,
+                            displayedComponents: .date
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                    }
+                }
+                .background(DesignTokens.Color.surfaceElevated)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
+            }
+
+            if isEditing {
+                field(label: "狀態", icon: "circle.dotted") {
+                    Picker("狀態", selection: $status) {
+                        ForEach(Subscription.Status.allCases) { s in
+                            Text(s.displayName).tag(s)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+
+            field(label: "備註（選填）", icon: "note.text") {
+                TextField("如：家庭方案 6 人", text: $notes, axis: .vertical)
+                    .lineLimit(1...4)
+                    .padding(DesignTokens.Spacing.md)
+                    .background(DesignTokens.Color.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+            }
+
+            field(label: "網址（選填）", icon: "link") {
+                TextField("如：https://chatgpt.com", text: $websiteUrl)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    .padding(DesignTokens.Spacing.md)
+                    .background(DesignTokens.Color.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+            }
+        }
+    }
+
+    private func field<Content: View>(
+        label: String,
+        icon: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption)
+                Text(label)
+                    .font(.caption.weight(.medium))
+            }
+            .foregroundStyle(DesignTokens.Color.textSecondary)
+            content()
+        }
+    }
+
+    private var categoryGrid: some View {
+        let columns = [GridItem(.adaptive(minimum: 100), spacing: DesignTokens.Spacing.sm)]
+        let candidates = availableCategories.filter {
+            $0.transactionType == "expense" || $0.transactionType == nil
+        }
+        return LazyVGrid(columns: columns, spacing: DesignTokens.Spacing.sm) {
+            categoryButton(label: "無分類", icon: "circle.dashed", colorHex: "#888888", id: nil)
+            ForEach(candidates) { c in
+                categoryButton(label: c.name, icon: c.sfSymbol, colorHex: c.color, id: c.id)
+            }
+        }
+    }
+
+    private func categoryButton(label: String, icon: String, colorHex: String, id: String?) -> some View {
+        let isSelected = selectedCategoryId == id
+        return Button {
+            HapticFeedback.selection.play()
+            selectedCategoryId = id
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.callout)
+                    .foregroundStyle(Color(hex: colorHex))
+                Text(label)
+                    .font(.caption2.weight(.medium))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, DesignTokens.Spacing.sm)
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.input)
+                    .fill(isSelected ? Color(hex: colorHex).opacity(0.15) : DesignTokens.Color.surfaceElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.input)
+                    .strokeBorder(isSelected ? Color(hex: colorHex) : .clear, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.pressable)
+    }
+
+    // MARK: - Save bar
+
+    private var saveBar: some View {
+        Button {
+            Task { await save() }
+        } label: {
+            Text(isEditing ? "更新" : "儲存")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(canSave ? DesignTokens.Color.accent : DesignTokens.Color.surfaceElevated)
+                .foregroundStyle(canSave ? .white : DesignTokens.Color.textTertiary)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+        }
+        .buttonStyle(.pressable)
+        .disabled(!canSave)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .padding(.vertical, DesignTokens.Spacing.md)
+    }
+
+    // MARK: - Actions
+
+    private func bootstrap() async {
+        do {
+            availableCategories = try await catRepo.findOrdered()
+        } catch {
+            self.error = error.localizedDescription
+        }
+        if let editing {
+            name = editing.name
+            amount = editing.amount
+            cycle = editing.cycle
+            billingDay = editing.billingDay
+            billingMonth = editing.billingMonth ?? 1
+            selectedCategoryId = editing.categoryId
+            status = editing.status
+            notes = editing.notes ?? ""
+            websiteUrl = editing.websiteUrl ?? ""
+            if let trialEnd = editing.trialEndsAt {
+                hasTrial = true
+                trialEndsAt = trialEnd
+            }
+        }
+    }
+
+    private func save() async {
+        guard canSave else { return }
+        isSaving = true
+        defer { isSaving = false }
+
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedURL = websiteUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trialDate: Date? = hasTrial ? trialEndsAt : nil
+        let yearlyMonth: Int? = cycle == .yearly ? billingMonth : nil
+
+        do {
+            if let editing {
+                var updated = editing
+                updated.name = trimmedName
+                updated.amount = amount
+                updated.cycle = cycle
+                updated.billingDay = billingDay
+                updated.billingMonth = yearlyMonth
+                updated.categoryId = selectedCategoryId
+                updated.trialEndsAt = trialDate
+                updated.status = status
+                if status == .cancelled, updated.cancelledAt == nil {
+                    updated.cancelledAt = Date()
+                }
+                updated.notes = trimmedNotes.isEmpty ? nil : trimmedNotes
+                updated.websiteUrl = trimmedURL.isEmpty ? nil : trimmedURL
+                let saved = try await repo.update(updated)
+                HapticFeedback.success.play()
+                onComplete?(saved)
+            } else {
+                let new = Subscription(
+                    name: trimmedName,
+                    amount: amount,
+                    cycle: cycle,
+                    billingDay: billingDay,
+                    billingMonth: yearlyMonth,
+                    categoryId: selectedCategoryId,
+                    trialEndsAt: trialDate,
+                    notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
+                    websiteUrl: trimmedURL.isEmpty ? nil : trimmedURL
+                )
+                let saved = try await repo.create(new)
+                HapticFeedback.success.play()
+                Task { _ = await BudgetNotificationService.shared.requestPermissionIfNeeded() }
+                onComplete?(saved)
+            }
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+            HapticFeedback.error.play()
+        }
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { error != nil },
+            set: { newValue in if !newValue { error = nil } }
+        )
+    }
+}

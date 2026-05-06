@@ -19,6 +19,12 @@ struct DashboardView: View {
                         BudgetSummaryCard(progresses: vm.budgetProgresses)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
 
+                        SubscriptionSummaryCard(
+                            subscriptions: vm.subscriptions,
+                            monthlyTotal: vm.subscriptionMonthlyTotal
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
+
                         RecentTransactionsView(
                             transactions: vm.recentTransactions,
                             categoryMap: vm.categoriesById

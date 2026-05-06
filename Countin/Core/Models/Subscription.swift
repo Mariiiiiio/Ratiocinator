@@ -1,0 +1,157 @@
+import Foundation
+@preconcurrency import GRDB
+
+/// A recurring service the user pays for: Netflix, Spotify, iCloud+, ChatGPT,
+/// gym membership, etc. The user maintains this list manually; the app does
+/// not auto-create transactions on billing days — instead it sends a reminder
+/// notification a day before so the user can decide whether to log the charge.
+struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable {
+    static let databaseTableName = "subscriptions"
+
+    enum Cycle: String, Codable, Sendable, CaseIterable, Identifiable {
+        case monthly
+        case yearly
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .monthly: return "每月"
+            case .yearly:  return "每年"
+            }
+        }
+    }
+
+    enum Status: String, Codable, Sendable, CaseIterable, Identifiable {
+        case active
+        case paused
+        case cancelled
+        var id: String { rawValue }
+        var displayName: String {
+            switch self {
+            case .active:    return "使用中"
+            case .paused:    return "暫停"
+            case .cancelled: return "已取消"
+            }
+        }
+    }
+
+    var id: String
+    var name: String
+    var amount: Double
+    var currency: String
+    var cycle: Cycle
+    var billingDay: Int        // 1-31 (clamped to last day of month for short months)
+    var billingMonth: Int?     // 1-12 for yearly cycles; ignored for monthly
+    var categoryId: String?
+    var trialEndsAt: Date?
+    var status: Status
+    var startedAt: Date
+    var cancelledAt: Date?
+    var notes: String?
+    var websiteUrl: String?
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        name: String,
+        amount: Double,
+        currency: String = "TWD",
+        cycle: Cycle = .monthly,
+        billingDay: Int = 1,
+        billingMonth: Int? = nil,
+        categoryId: String? = nil,
+        trialEndsAt: Date? = nil,
+        status: Status = .active,
+        startedAt: Date = Date(),
+        cancelledAt: Date? = nil,
+        notes: String? = nil,
+        websiteUrl: String? = nil,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.amount = amount
+        self.currency = currency
+        self.cycle = cycle
+        self.billingDay = max(1, min(31, billingDay))
+        self.billingMonth = billingMonth.map { max(1, min(12, $0)) }
+        self.categoryId = categoryId
+        self.trialEndsAt = trialEndsAt
+        self.status = status
+        self.startedAt = startedAt
+        self.cancelledAt = cancelledAt
+        self.notes = notes
+        self.websiteUrl = websiteUrl
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    /// Equivalent monthly cost (used for the "本月訂閱合計" summary). Yearly
+    /// subscriptions divide by 12.
+    var monthlyEquivalent: Double {
+        switch cycle {
+        case .monthly: return amount
+        case .yearly:  return amount / 12.0
+        }
+    }
+
+    /// Whether this row is currently in a free trial. Trial ends > now → trial.
+    var isInTrial: Bool {
+        guard let end = trialEndsAt else { return false }
+        return end > Date()
+    }
+
+    /// Next scheduled charge date relative to `now`. Returns nil for
+    /// non-active subscriptions or if the schedule is malformed.
+    func nextBillingDate(after now: Date = Date()) -> Date? {
+        guard status == .active else { return nil }
+        let cal = Calendar.current
+
+        switch cycle {
+        case .monthly:
+            return nextMonthlyBilling(after: now, calendar: cal)
+        case .yearly:
+            return nextYearlyBilling(after: now, calendar: cal)
+        }
+    }
+
+    private func nextMonthlyBilling(after now: Date, calendar cal: Calendar) -> Date? {
+        let comps = cal.dateComponents([.year, .month], from: now)
+        guard let year = comps.year, let month = comps.month else { return nil }
+        let thisMonth = clampedDate(year: year, month: month, day: billingDay, calendar: cal)
+        if let thisMonth, thisMonth > now { return thisMonth }
+        let nextMonth = month == 12 ? 1 : month + 1
+        let nextYear = month == 12 ? year + 1 : year
+        return clampedDate(year: nextYear, month: nextMonth, day: billingDay, calendar: cal)
+    }
+
+    private func nextYearlyBilling(after now: Date, calendar cal: Calendar) -> Date? {
+        let month = billingMonth ?? 1
+        let comps = cal.dateComponents([.year], from: now)
+        guard let year = comps.year else { return nil }
+        let thisYear = clampedDate(year: year, month: month, day: billingDay, calendar: cal)
+        if let thisYear, thisYear > now { return thisYear }
+        return clampedDate(year: year + 1, month: month, day: billingDay, calendar: cal)
+    }
+
+    private func clampedDate(year: Int, month: Int, day: Int, calendar cal: Calendar) -> Date? {
+        let firstOfMonth = DateComponents(year: year, month: month, day: 1)
+        guard let monthStart = cal.date(from: firstOfMonth),
+              let range = cal.range(of: .day, in: .month, for: monthStart) else {
+            return nil
+        }
+        let validDay = min(day, range.upperBound - 1)
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = validDay
+        components.hour = 9       // default to 9am for billing reminders
+        components.minute = 0
+        return cal.date(from: components)
+    }
+}
+
+extension Subscription {
+    static let category = belongsTo(Category.self)
+}

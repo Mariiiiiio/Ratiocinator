@@ -42,6 +42,10 @@ enum DatabaseMigrations {
             try Self.addTransactionItems(db)
         }
 
+        migrator.registerMigration("v9_subscriptions") { db in
+            try Self.addSubscriptionsTable(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -254,6 +258,38 @@ enum DatabaseMigrations {
     /// receipts where the user wants to remember the contents.
     private static func addTransactionItems(_ db: Database) throws {
         try db.execute(sql: "ALTER TABLE transactions ADD COLUMN items TEXT")
+    }
+
+    // MARK: - V9: Subscriptions
+
+    /// Manual list of recurring services the user pays for (Netflix, ChatGPT,
+    /// iCloud+, etc.). Cycle is monthly or yearly; billingDay is 1-31 for
+    /// monthly, 1-366 ordinal-day for yearly.
+    private static func addSubscriptionsTable(_ db: Database) throws {
+        try db.create(table: "subscriptions") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("name", .text).notNull()
+            t.column("amount", .double).notNull()
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("cycle", .text).notNull().defaults(to: "monthly")  // monthly | yearly
+            t.column("billingDay", .integer).notNull().defaults(to: 1)
+            t.column("billingMonth", .integer)  // for yearly cycle: 1-12
+            t.column("categoryId", .text).references("categories")
+            t.column("trialEndsAt", .datetime)
+            t.column("status", .text).notNull().defaults(to: "active")  // active | paused | cancelled
+            t.column("startedAt", .datetime).notNull()
+            t.column("cancelledAt", .datetime)
+            t.column("notes", .text)
+            t.column("websiteUrl", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        try db.create(index: "subscriptions_status", on: "subscriptions", columns: ["status"])
+        try db.create(index: "subscriptions_syncStatus", on: "subscriptions", columns: ["syncStatus"])
     }
 
     // MARK: - V1 Schema
