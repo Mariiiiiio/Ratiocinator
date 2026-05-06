@@ -81,4 +81,90 @@ final class SubscriptionService: @unchecked Sendable {
         let actives = try await repo.findActive()
         return actives.reduce(0) { $0 + $1.monthlyEquivalent }
     }
+
+    // MARK: - Auto-billing → transactions
+
+    /// Catches up any active subscriptions whose billing dates have passed
+    /// since the last logged charge. Idempotent: each billing date is logged
+    /// at most once thanks to the `lastBilledAt` checkpoint.
+    ///
+    /// Called on cold start (AppStartupService) and after subscription
+    /// mutations. Capped at 24 iterations per subscription so a stale
+    /// `startedAt` years in the past doesn't create thousands of rows.
+    func processBillings(now: Date = Date()) async {
+        let subs: [Subscription]
+        do {
+            subs = try await repo.findActive()
+        } catch {
+            AppLogger.app.error("processBillings: load failed: \(error.localizedDescription)")
+            return
+        }
+        let txRepo = TransactionRepository()
+
+        for sub in subs {
+            await processBillingsForSubscription(sub, now: now, txRepo: txRepo)
+        }
+    }
+
+    private func processBillingsForSubscription(
+        _ sub: Subscription,
+        now: Date,
+        txRepo: TransactionRepository
+    ) async {
+        var checkpoint = sub.lastBilledAt ?? sub.startedAt
+        var newCheckpoint: Date?
+        var loggedCount = 0
+
+        for _ in 0..<24 {
+            guard let nextBilling = sub.nextBillingDate(after: checkpoint),
+                  nextBilling <= now else {
+                break
+            }
+
+            // Skip billing dates that pre-date when the user started tracking.
+            // This protects against a user setting startedAt = a future date or
+            // creating a subscription mid-cycle.
+            guard nextBilling >= sub.startedAt else {
+                checkpoint = nextBilling
+                continue
+            }
+
+            do {
+                let tx = DBTransaction(
+                    categoryId: sub.categoryId,
+                    type: .expense,
+                    amount: sub.amount,
+                    currency: sub.currency,
+                    direction: .debit,
+                    merchantName: sub.name,
+                    description: "訂閱費",
+                    transactionDate: nextBilling,
+                    isConfirmed: true,
+                    confidenceScore: 1.0,
+                    parsingTier: .manual,
+                    contentHash: UUID().uuidString
+                )
+                _ = try await txRepo.create(tx)
+                loggedCount += 1
+            } catch {
+                AppLogger.app.error("processBillings: failed to log \(sub.name) for \(nextBilling): \(error.localizedDescription)")
+                return
+            }
+
+            checkpoint = nextBilling
+            newCheckpoint = nextBilling
+        }
+
+        // Persist the new checkpoint so we don't double-log.
+        if let newCheckpoint {
+            do {
+                var updated = sub
+                updated.lastBilledAt = newCheckpoint
+                _ = try await repo.update(updated)
+                AppLogger.app.info("processBillings: logged \(loggedCount) charges for \(sub.name); checkpoint → \(newCheckpoint)")
+            } catch {
+                AppLogger.app.error("processBillings: failed to persist checkpoint for \(sub.name): \(error.localizedDescription)")
+            }
+        }
+    }
 }

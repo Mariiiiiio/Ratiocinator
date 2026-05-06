@@ -188,6 +188,7 @@ extension Subscription: SyncableRecord {
         if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
         if let trialEndsAt { record["trialEndsAt"] = trialEndsAt as CKRecordValue }
         if let cancelledAt { record["cancelledAt"] = cancelledAt as CKRecordValue }
+        if let lastBilledAt { record["lastBilledAt"] = lastBilledAt as CKRecordValue }
         if let notes { record["notes"] = notes as CKRecordValue }
         if let websiteUrl { record["websiteUrl"] = websiteUrl as CKRecordValue }
         return record
@@ -219,6 +220,7 @@ extension Subscription: SyncableRecord {
             status: status,
             startedAt: startedAt,
             cancelledAt: record["cancelledAt"] as? Date,
+            lastBilledAt: record["lastBilledAt"] as? Date,
             notes: record["notes"] as? String,
             websiteUrl: record["websiteUrl"] as? String,
             createdAt: createdAt,

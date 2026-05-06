@@ -46,6 +46,10 @@ enum DatabaseMigrations {
             try Self.addSubscriptionsTable(db)
         }
 
+        migrator.registerMigration("v10_subscription_billing_log") { db in
+            try db.execute(sql: "ALTER TABLE subscriptions ADD COLUMN lastBilledAt DATETIME")
+        }
+
         try migrator.migrate(writer)
     }
 

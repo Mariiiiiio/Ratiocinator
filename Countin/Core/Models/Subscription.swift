@@ -46,6 +46,7 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
     var status: Status
     var startedAt: Date
     var cancelledAt: Date?
+    var lastBilledAt: Date?    // most recent billing date already logged as a transaction
     var notes: String?
     var websiteUrl: String?
     var createdAt: Date
@@ -64,6 +65,7 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
         status: Status = .active,
         startedAt: Date = Date(),
         cancelledAt: Date? = nil,
+        lastBilledAt: Date? = nil,
         notes: String? = nil,
         websiteUrl: String? = nil,
         createdAt: Date = Date(),
@@ -81,6 +83,7 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
         self.status = status
         self.startedAt = startedAt
         self.cancelledAt = cancelledAt
+        self.lastBilledAt = lastBilledAt
         self.notes = notes
         self.websiteUrl = websiteUrl
         self.createdAt = createdAt

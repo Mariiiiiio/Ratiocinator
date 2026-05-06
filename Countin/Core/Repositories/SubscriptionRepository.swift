@@ -38,6 +38,9 @@ final class SubscriptionRepository: Repository, @unchecked Sendable {
             rowId: model.id,
             table: "subscriptions"
         )
+        // Catch up any past billings between startedAt and now, then schedule
+        // the next reminder.
+        await SubscriptionService.shared.processBillings()
         await SubscriptionNotificationService.shared.reschedule()
         return model
     }

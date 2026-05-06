@@ -36,6 +36,10 @@ struct SubscriptionEditView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.lg) {
+                    if !isEditing {
+                        presetPicker
+                    }
+
                     AmountField(amount: $amount)
 
                     formSection
@@ -59,6 +63,74 @@ struct SubscriptionEditView: View {
             } message: {
                 Text(error ?? "")
             }
+        }
+    }
+
+    // MARK: - Preset picker
+
+    private var presetPicker: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles")
+                    .font(.caption)
+                Text("常用訂閱（點選快速填入）")
+                    .font(.caption.weight(.medium))
+            }
+            .foregroundStyle(DesignTokens.Color.textSecondary)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    ForEach(SubscriptionPresets.all) { preset in
+                        presetChip(preset)
+                    }
+                }
+                .padding(.horizontal, DesignTokens.Spacing.lg)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func presetChip(_ preset: SubscriptionPreset) -> some View {
+        Button {
+            HapticFeedback.selection.play()
+            apply(preset)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: preset.icon)
+                    .font(.title3)
+                    .foregroundStyle(DesignTokens.Color.accent)
+                Text(preset.name)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .foregroundStyle(DesignTokens.Color.textPrimary)
+                Text("NT$\(Int(preset.defaultAmount))")
+                    .font(.caption2)
+                    .foregroundStyle(DesignTokens.Color.textTertiary)
+            }
+            .frame(width: 92)
+            .padding(.vertical, DesignTokens.Spacing.sm)
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.card, style: .continuous)
+                    .fill(DesignTokens.Color.surfaceElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.card, style: .continuous)
+                    .strokeBorder(
+                        name == preset.name ? DesignTokens.Color.accent : .clear,
+                        lineWidth: 1.5
+                    )
+            )
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private func apply(_ preset: SubscriptionPreset) {
+        name = preset.name
+        amount = preset.defaultAmount
+        cycle = preset.cycle
+        if let url = preset.url, websiteUrl.isEmpty {
+            websiteUrl = url
         }
     }
 
