@@ -19,8 +19,11 @@ struct DashboardView: View {
                         BudgetSummaryCard(progresses: vm.budgetProgresses)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                        RecentTransactionsView(transactions: vm.recentTransactions)
-                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                        RecentTransactionsView(
+                            transactions: vm.recentTransactions,
+                            categoryMap: vm.categoriesById
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
                     }
                     .padding(.vertical, DesignTokens.Spacing.lg)
                     .padding(.bottom, 88) // FAB clearance
@@ -115,6 +118,7 @@ struct MonthlySpendingCard: View {
 
 struct RecentTransactionsView: View {
     let transactions: [DBTransaction]
+    let categoryMap: [String: Category]
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -137,7 +141,10 @@ struct RecentTransactionsView: View {
             } else {
                 ForEach(transactions) { transaction in
                     NavigationLink(destination: TransactionDetailView(transaction: transaction)) {
-                        TransactionRowView(transaction: transaction)
+                        TransactionRowView(
+                            transaction: transaction,
+                            category: transaction.categoryId.flatMap { categoryMap[$0] }
+                        )
                     }
                     .buttonStyle(.plain)
 

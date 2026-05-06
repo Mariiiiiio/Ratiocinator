@@ -34,6 +34,12 @@ final class TransactionListViewModel {
         filterMonth != .current || filterCategoryId != nil
     }
 
+    /// Lookup helper for TransactionRowView's category-aware rendering.
+    func category(for tx: DBTransaction) -> Category? {
+        guard let id = tx.categoryId else { return nil }
+        return categories.first { $0.id == id }
+    }
+
     var groupedTransactions: [String: [DBTransaction]] {
         Dictionary(grouping: transactions) { tx in
             tx.transactionDate.monthDayString

@@ -9,11 +9,18 @@ final class DashboardViewModel {
     var recentTransactions: [DBTransaction] = []
     var dailySpending: [(date: String, total: Double)] = []
     var budgetProgresses: [BudgetService.BudgetProgress] = []
+    var categories: [Category] = []
     var isLoading = false
     var error: String?
 
     private let transactionRepo = TransactionRepository()
+    private let categoryRepo = CategoryRepository()
     private let budgetService = BudgetService.shared
+
+    /// Lookup map for resolving a transaction's category in views.
+    var categoriesById: [String: Category] {
+        Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
+    }
 
     func load() async {
         isLoading = true
@@ -23,10 +30,12 @@ final class DashboardViewModel {
             async let recent   = transactionRepo.findConfirmed(limit: 10)
             async let daily    = transactionRepo.dailySpendingThisMonth()
             async let budgets  = budgetService.currentMonthProgress()
+            async let cats     = categoryRepo.findOrdered()
 
             (monthlyExpenses, recentTransactions) = try await (expenses, recent)
             dailySpending = try await daily
             budgetProgresses = try await budgets
+            categories = try await cats
         } catch {
             self.error = error.localizedDescription
         }

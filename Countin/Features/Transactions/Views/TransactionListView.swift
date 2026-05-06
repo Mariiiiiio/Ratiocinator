@@ -151,7 +151,7 @@ struct TransactionListView: View {
                             Button {
                                 editTarget = tx
                             } label: {
-                                TransactionRowView(transaction: tx)
+                                TransactionRowView(transaction: tx, category: vm.category(for: tx))
                             }
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -193,26 +193,33 @@ struct TransactionListView: View {
 
 struct TransactionRowView: View {
     let transaction: DBTransaction
+    let category: Category?
+
+    init(transaction: DBTransaction, category: Category? = nil) {
+        self.transaction = transaction
+        self.category = category
+    }
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             ZStack {
                 Circle()
-                    .fill(amountColor.opacity(0.15))
+                    .fill(iconTint.opacity(0.15))
                     .frame(width: 42, height: 42)
-                Image(systemName: typeIcon)
+                Image(systemName: iconName)
                     .font(.body)
-                    .foregroundColor(amountColor)
+                    .foregroundColor(iconTint)
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(transaction.merchantName ?? transaction.type.displayName)
+                Text(rowTitle)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
-                if let last4 = transaction.cardLast4 {
-                    Text("末碼\(last4)")
+                if let subtitle = rowSubtitle {
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
             }
 
@@ -223,6 +230,38 @@ struct TransactionRowView: View {
                 .foregroundColor(amountColor)
         }
         .padding(.vertical, 4)
+    }
+
+    // MARK: - Row content
+
+    /// Title prefers merchantName, falls back to category name, then type name.
+    /// This makes rows distinguishable when many entries share the same type but
+    /// different categories (e.g. "餐飲" vs "購物" vs "消費").
+    private var rowTitle: String {
+        if let m = transaction.merchantName, !m.isEmpty { return m }
+        if let cat = category { return cat.name }
+        return transaction.type.displayName
+    }
+
+    private var rowSubtitle: String? {
+        var parts: [String] = []
+        // Only show category as subtitle when we used merchant for the title;
+        // otherwise the title already is the category.
+        if let m = transaction.merchantName, !m.isEmpty, let cat = category {
+            parts.append(cat.name)
+        }
+        if let last4 = transaction.cardLast4 {
+            parts.append("末碼\(last4)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var iconName: String {
+        category?.sfSymbol ?? typeIcon
+    }
+
+    private var iconTint: Color {
+        category.map { Color(hex: $0.color) } ?? amountColor
     }
 
     private var amountColor: Color {
