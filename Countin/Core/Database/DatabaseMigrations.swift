@@ -34,6 +34,10 @@ enum DatabaseMigrations {
             try Self.renameExpenseToShopping(db)
         }
 
+        migrator.registerMigration("v7_budget_reset_schedule") { db in
+            try Self.addBudgetResetSchedule(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -226,6 +230,17 @@ enum DatabaseMigrations {
         try db.execute(sql: """
             UPDATE categories SET name = '購物' WHERE id = 'cat_expense'
         """)
+    }
+
+    // MARK: - V7: Budget reset schedule
+
+    /// Per-budget reset day-of-month + time-of-day. Defaults are (day=1, 00:00)
+    /// so existing budgets behave exactly as before. Useful for matching credit
+    /// card billing cycles (e.g. reset on the 25th at 09:00).
+    private static func addBudgetResetSchedule(_ db: Database) throws {
+        try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetDayOfMonth INTEGER NOT NULL DEFAULT 1")
+        try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetHour INTEGER NOT NULL DEFAULT 0")
+        try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetMinute INTEGER NOT NULL DEFAULT 0")
     }
 
     // MARK: - V1 Schema

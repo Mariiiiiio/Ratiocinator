@@ -10,6 +10,8 @@ struct BudgetEditView: View {
     @State private var selectedCategoryId: String?
     @State private var availableCategories: [Category] = []
     @State private var existingByCategory: [String?: Budget] = [:]
+    @State private var resetDay: Int = 1
+    @State private var resetTime: Date = Calendar.current.date(from: DateComponents(hour: 0, minute: 0)) ?? Date()
     @State private var isSaving = false
     @State private var error: String?
 
@@ -31,6 +33,9 @@ struct BudgetEditView: View {
                     AmountField(amount: $amount)
 
                     categorySection
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
+
+                    resetScheduleSection
                         .padding(.horizontal, DesignTokens.Spacing.lg)
                 }
                 .padding(.bottom, 120)
@@ -98,6 +103,50 @@ struct BudgetEditView: View {
         }
     }
 
+    // MARK: - Reset schedule
+
+    private var resetScheduleSection: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            Text("每月重置時間")
+                .font(.headline)
+
+            VStack(spacing: 0) {
+                Picker("重置日", selection: $resetDay) {
+                    ForEach(1...31, id: \.self) { day in
+                        Text("\(day) 日").tag(day)
+                    }
+                }
+                .padding(.horizontal, DesignTokens.Spacing.md)
+                .padding(.vertical, DesignTokens.Spacing.sm)
+
+                Divider()
+
+                DatePicker(
+                    "重置時間",
+                    selection: $resetTime,
+                    displayedComponents: .hourAndMinute
+                )
+                .padding(.horizontal, DesignTokens.Spacing.md)
+                .padding(.vertical, DesignTokens.Spacing.sm)
+            }
+            .background(DesignTokens.Color.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
+
+            Text(resetPreview)
+                .font(.caption)
+                .foregroundStyle(DesignTokens.Color.textSecondary)
+        }
+    }
+
+    private var resetPreview: String {
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: resetTime)
+        let f = NumberFormatter()
+        f.minimumIntegerDigits = 2
+        let hh = f.string(from: NSNumber(value: comps.hour ?? 0)) ?? "00"
+        let mm = f.string(from: NSNumber(value: comps.minute ?? 0)) ?? "00"
+        return "每月 \(resetDay) 日 \(hh):\(mm) 重置"
+    }
+
     private var saveBar: some View {
         Button {
             Task { await save() }
@@ -126,6 +175,12 @@ struct BudgetEditView: View {
             if let editing {
                 amount = editing.monthlyAmount
                 selectedCategoryId = editing.categoryId
+                resetDay = editing.resetDayOfMonth
+                if let date = Calendar.current.date(from: DateComponents(
+                    hour: editing.resetHour, minute: editing.resetMinute
+                )) {
+                    resetTime = date
+                }
             }
         } catch {
             self.error = error.localizedDescription
@@ -137,16 +192,29 @@ struct BudgetEditView: View {
         isSaving = true
         defer { isSaving = false }
 
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: resetTime)
+        let hour = comps.hour ?? 0
+        let minute = comps.minute ?? 0
+
         do {
             if let editing {
                 var updated = editing
                 updated.monthlyAmount = amount
                 updated.categoryId = selectedCategoryId
+                updated.resetDayOfMonth = resetDay
+                updated.resetHour = hour
+                updated.resetMinute = minute
                 let saved = try await repo.update(updated)
                 HapticFeedback.success.play()
                 onComplete?(saved)
             } else {
-                let new = Budget(categoryId: selectedCategoryId, monthlyAmount: amount)
+                let new = Budget(
+                    categoryId: selectedCategoryId,
+                    monthlyAmount: amount,
+                    resetDayOfMonth: resetDay,
+                    resetHour: hour,
+                    resetMinute: minute
+                )
                 let saved = try await repo.create(new)
                 HapticFeedback.success.play()
                 // First-budget moment is the natural time to ask for notification permission

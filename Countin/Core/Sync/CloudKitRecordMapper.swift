@@ -133,9 +133,12 @@ extension Budget: SyncableRecord {
     func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
         let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
         let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
-        record["monthlyAmount"] = monthlyAmount as CKRecordValue
-        record["createdAt"]     = createdAt as CKRecordValue
-        record["updatedAt"]     = updatedAt as CKRecordValue
+        record["monthlyAmount"]   = monthlyAmount as CKRecordValue
+        record["resetDayOfMonth"] = resetDayOfMonth as CKRecordValue
+        record["resetHour"]       = resetHour as CKRecordValue
+        record["resetMinute"]     = resetMinute as CKRecordValue
+        record["createdAt"]       = createdAt as CKRecordValue
+        record["updatedAt"]       = updatedAt as CKRecordValue
         if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
         return record
     }
@@ -150,6 +153,9 @@ extension Budget: SyncableRecord {
             id: record.recordID.recordName,
             categoryId: record["categoryId"] as? String,
             monthlyAmount: monthlyAmount,
+            resetDayOfMonth: (record["resetDayOfMonth"] as? Int) ?? 1,
+            resetHour: (record["resetHour"] as? Int) ?? 0,
+            resetMinute: (record["resetMinute"] as? Int) ?? 0,
             createdAt: createdAt,
             updatedAt: updatedAt
         )

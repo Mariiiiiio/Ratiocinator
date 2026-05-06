@@ -20,20 +20,33 @@ struct BudgetListView: View {
             } else {
                 List {
                     ForEach(vm.progresses) { progress in
-                        BudgetProgressBar(progress: progress)
-                            .padding(.vertical, DesignTokens.Spacing.xs)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
+                        ZStack {
+                            // NavigationLink hidden behind the row so the chevron
+                            // doesn't disturb the progress-bar layout.
+                            NavigationLink(destination: BudgetDetailView(budget: progress.budget)) {
+                                EmptyView()
+                            }
+                            .opacity(0)
+
+                            BudgetProgressBar(progress: progress)
+                                .padding(.vertical, DesignTokens.Spacing.xs)
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button {
                                 editTarget = progress.budget
+                            } label: {
+                                Label("編輯", systemImage: "pencil")
                             }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button(role: .destructive) {
-                                    Task { await vm.delete(id: progress.id) }
-                                    HapticFeedback.warning.play()
-                                } label: {
-                                    Label("刪除", systemImage: "trash")
-                                }
+                            .tint(DesignTokens.Color.accent)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                Task { await vm.delete(id: progress.id) }
+                                HapticFeedback.warning.play()
+                            } label: {
+                                Label("刪除", systemImage: "trash")
                             }
+                        }
                     }
                 }
                 .listStyle(.insetGrouped)
