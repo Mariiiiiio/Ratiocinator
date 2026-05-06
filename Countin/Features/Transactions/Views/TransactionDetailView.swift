@@ -52,6 +52,14 @@ struct TransactionDetailView: View {
                 }
             }
 
+            if let items = transaction.items, !items.isEmpty {
+                Section("商品") {
+                    Text(items)
+                        .font(.subheadline)
+                        .foregroundColor(.primary)
+                }
+            }
+
             if let desc = transaction.description {
                 Section("備註") {
                     Text(desc)

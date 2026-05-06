@@ -126,6 +126,7 @@ struct AddTransactionView: View {
             if showDetails {
                 VStack(spacing: DesignTokens.Spacing.md) {
                     merchantField
+                    itemsField
                     DatePicker(
                         "時間",
                         selection: $vm.date,
@@ -146,7 +147,43 @@ struct AddTransactionView: View {
 
     private var merchantField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            TextField("商家（選填）", text: $vm.merchantName)
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: "storefront")
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Text("商家")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                if !vm.merchantName.isEmpty {
+                    Spacer()
+                    Button {
+                        vm.merchantName = ""
+                        HapticFeedback.selection.play()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(DesignTokens.Color.textTertiary)
+                    }
+                }
+            }
+
+            // Quick-pick chips: matches when typing, recent merchants otherwise
+            let chipSource = vm.merchantSuggestions.isEmpty
+                ? vm.recentMerchants
+                : vm.merchantSuggestions
+            if !chipSource.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: DesignTokens.Spacing.xs) {
+                        ForEach(chipSource) { suggestion in
+                            merchantChip(suggestion)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+
+            TextField("輸入新店家或從上方選擇", text: $vm.merchantName)
                 .font(.subheadline)
                 .padding(DesignTokens.Spacing.md)
                 .background(DesignTokens.Color.surfaceElevated)
@@ -154,29 +191,64 @@ struct AddTransactionView: View {
                 .onChange(of: vm.merchantName) { _, _ in
                     Task { await vm.refreshMerchantSuggestions() }
                 }
+        }
+    }
 
-            if !vm.merchantSuggestions.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DesignTokens.Spacing.xs) {
-                        ForEach(vm.merchantSuggestions) { suggestion in
-                            Button {
-                                vm.applyMerchantSuggestion(suggestion)
-                                HapticFeedback.selection.play()
-                            } label: {
-                                Text(suggestion.name)
-                                    .font(.caption)
-                                    .padding(.horizontal, DesignTokens.Spacing.md)
-                                    .padding(.vertical, DesignTokens.Spacing.xs)
-                                    .background(
-                                        Capsule().fill(DesignTokens.Color.accent.opacity(0.15))
-                                    )
-                                    .foregroundStyle(DesignTokens.Color.accent)
-                            }
-                            .buttonStyle(.pressable)
-                        }
-                    }
+    private func merchantChip(_ suggestion: MerchantSuggestion) -> some View {
+        let isSelected = vm.merchantName == suggestion.name
+        return Button {
+            vm.applyMerchantSuggestion(suggestion)
+            HapticFeedback.selection.play()
+        } label: {
+            HStack(spacing: 4) {
+                Text(suggestion.name)
+                    .font(.caption.weight(.medium))
+                if suggestion.frequency > 1 {
+                    Text("\(suggestion.frequency)")
+                        .font(.caption2)
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
                 }
             }
+            .padding(.horizontal, DesignTokens.Spacing.md)
+            .padding(.vertical, DesignTokens.Spacing.xs)
+            .background(
+                Capsule().fill(
+                    isSelected
+                    ? DesignTokens.Color.accent.opacity(0.15)
+                    : DesignTokens.Color.surfaceElevated
+                )
+            )
+            .overlay(
+                Capsule().strokeBorder(
+                    isSelected ? DesignTokens.Color.accent : .clear,
+                    lineWidth: 1
+                )
+            )
+            .foregroundStyle(isSelected ? DesignTokens.Color.accent : DesignTokens.Color.textPrimary)
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private var itemsField: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: "bag")
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Text("商品")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+            }
+            TextField(
+                "如：牛奶, 麵包, 蘋果（選填）",
+                text: $vm.items,
+                axis: .vertical
+            )
+            .font(.subheadline)
+            .lineLimit(1...4)
+            .padding(DesignTokens.Spacing.md)
+            .background(DesignTokens.Color.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
         }
     }
 

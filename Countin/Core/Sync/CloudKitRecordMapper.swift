@@ -32,6 +32,7 @@ extension DBTransaction: SyncableRecord {
         record["contentHash"]       = contentHash as CKRecordValue
         if let merchantName { record["merchantName"] = merchantName as CKRecordValue }
         if let description { record["description"] = description as CKRecordValue }
+        if let items { record["items"] = items as CKRecordValue }
         if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
         if let accountId { record["accountId"] = accountId as CKRecordValue }
         if let cardId { record["cardId"] = cardId as CKRecordValue }
@@ -66,6 +67,7 @@ extension DBTransaction: SyncableRecord {
             direction: direction,
             merchantName: record["merchantName"] as? String,
             description: record["description"] as? String,
+            items: record["items"] as? String,
             transactionDate: transactionDate,
             isConfirmed: ((record["isConfirmed"] as? Int) ?? 0) == 1,
             confidenceScore: record["confidenceScore"] as? Double,

@@ -38,6 +38,10 @@ enum DatabaseMigrations {
             try Self.addBudgetResetSchedule(db)
         }
 
+        migrator.registerMigration("v8_transaction_items") { db in
+            try Self.addTransactionItems(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -241,6 +245,15 @@ enum DatabaseMigrations {
         try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetDayOfMonth INTEGER NOT NULL DEFAULT 1")
         try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetHour INTEGER NOT NULL DEFAULT 0")
         try db.execute(sql: "ALTER TABLE budgets ADD COLUMN resetMinute INTEGER NOT NULL DEFAULT 0")
+    }
+
+    // MARK: - V8: Transaction items
+
+    /// Free-text field for what was bought, separate from the existing
+    /// `description` / 備註 column. Most useful for grocery / multi-item
+    /// receipts where the user wants to remember the contents.
+    private static func addTransactionItems(_ db: Database) throws {
+        try db.execute(sql: "ALTER TABLE transactions ADD COLUMN items TEXT")
     }
 
     // MARK: - V1 Schema

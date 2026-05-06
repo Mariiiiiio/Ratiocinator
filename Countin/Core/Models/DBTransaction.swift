@@ -104,6 +104,7 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
     var contentHash: String
     var pairedTransferId: String?
     var tagsJson: String?       // JSON encoded [String]
+    var items: String?          // free-text list of purchased items (商品)
     var bankCode: String?
     var cardLast4: String?
     var createdAt: Date
@@ -137,6 +138,7 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
         direction: TransactionDirection,
         merchantName: String? = nil,
         description: String? = nil,
+        items: String? = nil,
         transactionDate: Date,
         isConfirmed: Bool = false,
         confidenceScore: Double? = nil,
@@ -155,6 +157,7 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
         self.direction = direction
         self.merchantName = merchantName
         self.description = description
+        self.items = items
         self.transactionDate = transactionDate
         self.settlementStatus = .none
         self.isConfirmed = isConfirmed

@@ -17,12 +17,14 @@ final class AddTransactionViewModel {
     var transactionType: TransactionType = .expense
     var selectedCategoryId: String?
     var merchantName: String = ""
+    var items: String = ""
     var date: Date = Date()
     var note: String = ""
 
     // MARK: - Available data
     var allCategories: [Category] = []
     var merchantSuggestions: [MerchantSuggestion] = []
+    var recentMerchants: [MerchantSuggestion] = []
 
     // MARK: - UI flags
     var isSaving = false
@@ -61,6 +63,7 @@ final class AddTransactionViewModel {
             transactionType    = tx.type
             selectedCategoryId = tx.categoryId
             merchantName       = tx.merchantName ?? ""
+            items              = tx.items ?? ""
             date               = tx.transactionDate
             note               = tx.description ?? ""
         } else {
@@ -72,6 +75,15 @@ final class AddTransactionViewModel {
         await loadCategories()
         if selectedCategoryId == nil {
             selectedCategoryId = visibleCategories.first?.id
+        }
+        await loadRecentMerchants()
+    }
+
+    private func loadRecentMerchants() async {
+        do {
+            recentMerchants = try await merchantSvc.suggestions(matching: "", limit: 8)
+        } catch {
+            recentMerchants = []
         }
     }
 
@@ -117,6 +129,7 @@ final class AddTransactionViewModel {
         defer { isSaving = false }
 
         let trimmedMerchant = merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedItems = items.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let direction: TransactionDirection = (transactionType == .income || transactionType == .refund)
@@ -135,6 +148,7 @@ final class AddTransactionViewModel {
                     direction: direction,
                     merchantName: trimmedMerchant.isEmpty ? nil : trimmedMerchant,
                     description: trimmedNote.isEmpty ? nil : trimmedNote,
+                    items: trimmedItems.isEmpty ? nil : trimmedItems,
                     transactionDate: date,
                     isConfirmed: true,
                     confidenceScore: 1.0,
@@ -155,6 +169,7 @@ final class AddTransactionViewModel {
                 updated.categoryId = selectedCategoryId
                 updated.merchantName = trimmedMerchant.isEmpty ? nil : trimmedMerchant
                 updated.description = trimmedNote.isEmpty ? nil : trimmedNote
+                updated.items = trimmedItems.isEmpty ? nil : trimmedItems
                 updated.transactionDate = date
                 updated.isManuallyEdited = true
                 updated.updatedAt = Date()
@@ -170,10 +185,11 @@ final class AddTransactionViewModel {
     }
 
     /// Reset form for "Save & Add Another" — keeps category + type selected,
-    /// clears amount + merchant + note + resets date to now.
+    /// clears amount + merchant + items + note + resets date to now.
     func resetForChainEntry() {
         amount = 0
         merchantName = ""
+        items = ""
         note = ""
         date = Date()
         merchantSuggestions = []
