@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 struct DashboardView: View {
     @State private var vm = DashboardViewModel()
@@ -14,12 +13,6 @@ struct DashboardView: View {
                             income: vm.monthlyIncome,
                             expenses: vm.monthlyExpenses,
                             remaining: vm.remainingThisMonth
-                        )
-                        .padding(.horizontal, DesignTokens.Spacing.lg)
-
-                        MonthlySpendingCard(
-                            expenses: vm.monthlyExpenses,
-                            dailyData: vm.dailySpending
                         )
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
@@ -144,51 +137,6 @@ private struct CashFlowSummaryCard: View {
         .padding(DesignTokens.Spacing.sm)
         .background(DesignTokens.Color.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input, style: .continuous))
-    }
-}
-
-// MARK: - Monthly Spending Card
-
-struct MonthlySpendingCard: View {
-    let expenses: Double
-    let dailyData: [(date: String, total: Double)]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Date().yearMonthString + " 支出")
-                        .font(.headline)
-                    Text(expenses.twdString)
-                        .font(DesignTokens.Typography.amountHero(size: 28))
-                        .foregroundStyle(DesignTokens.Color.expense)
-                }
-                Spacer()
-            }
-
-            if !dailyData.isEmpty {
-                Chart {
-                    ForEach(dailyData, id: \.date) { entry in
-                        BarMark(
-                            x: .value("日期", entry.date),
-                            y: .value("金額", entry.total)
-                        )
-                        .foregroundStyle(DesignTokens.Color.expense.opacity(0.7))
-                        .cornerRadius(4)
-                    }
-                }
-                .frame(height: 100)
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-            } else {
-                Text("本月尚無消費記錄")
-                    .font(.subheadline)
-                    .foregroundStyle(DesignTokens.Color.textSecondary)
-                    .frame(height: 80)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .cardStyle()
     }
 }
 
