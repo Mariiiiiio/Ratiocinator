@@ -126,8 +126,12 @@ struct AddTransactionView: View {
             if showDetails {
                 VStack(spacing: DesignTokens.Spacing.md) {
                     merchantField
-                    DatePicker("日期", selection: $vm.date, displayedComponents: .date)
-                        .font(.subheadline)
+                    DatePicker(
+                        "時間",
+                        selection: $vm.date,
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+                    .font(.subheadline)
                     TextField("備註（選填）", text: $vm.note, axis: .vertical)
                         .font(.subheadline)
                         .lineLimit(2...4)
