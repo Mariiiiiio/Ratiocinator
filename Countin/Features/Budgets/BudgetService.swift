@@ -48,9 +48,13 @@ final class BudgetService: @unchecked Sendable {
 
         let monthBounds = currentMonthBounds()
 
+        AppLogger.app.debug("[Budget] computing progress for \(budgets.count) budget(s); month bounds \(monthBounds.start)..<\(monthBounds.end)")
+
         var results: [BudgetProgress] = []
         for budget in budgets {
             let spent = try await spent(forCategory: budget.categoryId, in: monthBounds)
+            let label = budget.categoryId.flatMap { categoryMap[$0]?.name } ?? "全部支出"
+            AppLogger.app.debug("[Budget] '\(label)' (categoryId: \(budget.categoryId ?? "nil")) → spent: \(spent), limit: \(budget.monthlyAmount)")
             results.append(BudgetProgress(
                 budget: budget,
                 category: budget.categoryId.flatMap { categoryMap[$0] },
@@ -60,6 +64,36 @@ final class BudgetService: @unchecked Sendable {
 
         return results.sorted { $0.ratio > $1.ratio }
     }
+
+    // MARK: - Diagnostics (DEBUG only)
+
+    #if DEBUG
+    /// Dumps every transaction's (categoryId, type, amount, date, isConfirmed)
+    /// so we can verify what the budget query *should* match. Call from a
+    /// breakpoint or temporarily wire to a button.
+    func debugDumpTransactions() async {
+        do {
+            try await db.read { db in
+                let rows = try Row.fetchAll(db, sql: """
+                    SELECT id, categoryId, type, amount, transactionDate, isConfirmed
+                    FROM transactions
+                    ORDER BY transactionDate DESC
+                """)
+                AppLogger.app.debug("[Budget][Dump] \(rows.count) transactions in DB:")
+                for row in rows {
+                    let cid: String = row["categoryId"] ?? "<nil>"
+                    let type: String = row["type"] ?? "?"
+                    let amount: Double = row["amount"] ?? 0
+                    let date: String = row["transactionDate"] ?? "?"
+                    let confirmed: Int = row["isConfirmed"] ?? 0
+                    AppLogger.app.debug("  cat=\(cid) type=\(type) amt=\(amount) date=\(date) confirmed=\(confirmed)")
+                }
+            }
+        } catch {
+            AppLogger.app.error("[Budget][Dump] failed: \(error.localizedDescription)")
+        }
+    }
+    #endif
 
     private func spent(forCategory categoryId: String?, in bounds: (start: Date, end: Date)) async throws -> Double {
         try await db.read { db in

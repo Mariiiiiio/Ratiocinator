@@ -13,13 +13,12 @@ struct TransactionListView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        Menu {
-                            Button("本月") { vm.filterMonth = .current }
-                            Button("上個月") { vm.filterMonth = .last }
-                            Button("全部") { vm.filterMonth = .all }
-                        } label: {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                        }
+                        filterMenu
+                    }
+                }
+                .safeAreaInset(edge: .top) {
+                    if vm.hasActiveFilter {
+                        activeFilterBar
                     }
                 }
                 .task { await vm.load() }
@@ -60,6 +59,80 @@ struct TransactionListView: View {
                 if saved != nil { Task { await vm.refresh() } }
             }
         }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Section("月份") {
+                ForEach(TransactionListViewModel.MonthFilter.allCases) { filter in
+                    Button {
+                        vm.filterMonth = filter
+                    } label: {
+                        HStack {
+                            Text(filter.displayName)
+                            if vm.filterMonth == filter {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+            Section("分類") {
+                Button {
+                    vm.filterCategoryId = nil
+                } label: {
+                    HStack {
+                        Text("全部分類")
+                        if vm.filterCategoryId == nil {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+                ForEach(vm.categories) { category in
+                    Button {
+                        vm.filterCategoryId = category.id
+                    } label: {
+                        Label(category.name, systemImage: category.sfSymbol)
+                    }
+                }
+            }
+            if vm.hasActiveFilter {
+                Section {
+                    Button(role: .destructive) {
+                        vm.clearFilters()
+                    } label: {
+                        Label("清除篩選", systemImage: "xmark.circle")
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: vm.hasActiveFilter
+                  ? "line.3.horizontal.decrease.circle.fill"
+                  : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(vm.hasActiveFilter ? DesignTokens.Color.accent : DesignTokens.Color.textPrimary)
+        }
+    }
+
+    private var activeFilterBar: some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.caption)
+                .foregroundStyle(DesignTokens.Color.accent)
+            Text(vm.filterDescription)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(DesignTokens.Color.textPrimary)
+            Spacer()
+            Button {
+                withAnimation(DesignTokens.Motion.microSpring) { vm.clearFilters() }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(DesignTokens.Color.textTertiary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .background(DesignTokens.Color.accent.opacity(0.08))
     }
 
     @ViewBuilder

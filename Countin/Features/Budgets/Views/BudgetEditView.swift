@@ -149,6 +149,8 @@ struct BudgetEditView: View {
                 let new = Budget(categoryId: selectedCategoryId, monthlyAmount: amount)
                 let saved = try await repo.create(new)
                 HapticFeedback.success.play()
+                // First-budget moment is the natural time to ask for notification permission
+                Task { _ = await BudgetNotificationService.shared.requestPermissionIfNeeded() }
                 onComplete?(saved)
             }
             dismiss()

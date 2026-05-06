@@ -15,6 +15,9 @@ final class BudgetListViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
+            #if DEBUG
+            await svc.debugDumpTransactions()
+            #endif
             progresses = try await svc.currentMonthProgress()
         } catch {
             self.error = error.localizedDescription

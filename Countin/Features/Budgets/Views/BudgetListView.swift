@@ -50,6 +50,7 @@ struct BudgetListView: View {
             }
         }
         .task { await vm.load() }
+        .onAppear { Task { await vm.load() } }
         .refreshable { await vm.load() }
         .sheet(isPresented: $showAdd) {
             BudgetEditView(editing: nil) { _ in

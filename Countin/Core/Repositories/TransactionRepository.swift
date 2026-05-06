@@ -21,6 +21,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             rowId: model.id,
             table: "transactions"
         )
+        await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
         return model
     }
 
@@ -33,6 +34,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             rowId: model.id,
             table: "transactions"
         )
+        await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
         return model
     }
 
@@ -44,6 +46,39 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             recordType: .transaction,
             rowId: id
         )
+    }
+
+    // MARK: - Filtered query (TransactionListView)
+
+    /// Confirmed transactions with optional date and category filters. Pass nil
+    /// to skip a filter dimension.
+    func findFiltered(
+        from start: Date?,
+        to end: Date?,
+        categoryId: String?,
+        limit: Int = 50,
+        offset: Int = 0
+    ) async throws -> [DBTransaction] {
+        try await db.read { db in
+            var sql = "SELECT * FROM transactions WHERE isConfirmed = 1"
+            var args: [DatabaseValueConvertible] = []
+            if let start {
+                sql += " AND transactionDate >= ?"
+                args.append(start)
+            }
+            if let end {
+                sql += " AND transactionDate < ?"
+                args.append(end)
+            }
+            if let categoryId {
+                sql += " AND categoryId = ?"
+                args.append(categoryId)
+            }
+            sql += " ORDER BY transactionDate DESC LIMIT ? OFFSET ?"
+            args.append(limit)
+            args.append(offset)
+            return try DBTransaction.fetchAll(db, sql: sql, arguments: StatementArguments(args))
+        }
     }
 
     // MARK: - Queries
