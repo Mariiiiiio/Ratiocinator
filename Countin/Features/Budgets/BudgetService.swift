@@ -134,7 +134,7 @@ final class BudgetService: @unchecked Sendable {
 
     private func resetDate(year: Int, month: Int, budget: Budget, calendar: Calendar) -> Date {
         // Clamp day to the last valid day of the target month (e.g. day 31 → 28/29/30 as needed).
-        var firstOfMonth = DateComponents(year: year, month: month, day: 1)
+        let firstOfMonth = DateComponents(year: year, month: month, day: 1)
         guard let monthStart = calendar.date(from: firstOfMonth),
               let range = calendar.range(of: .day, in: .month, for: monthStart) else {
             return Date()
