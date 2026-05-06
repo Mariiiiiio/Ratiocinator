@@ -118,10 +118,16 @@ final class SubscriptionService: @unchecked Sendable {
         var loggedCount = 0
 
         if sub.lastBilledAt == nil,
-           let initialBilling = sub.latestBillingDateInCurrentMonth(onOrBefore: now) {
-            guard await logBilling(sub, at: initialBilling, txRepo: txRepo) else { return }
-            checkpoint = initialBilling
-            newCheckpoint = initialBilling
+           let scheduledBilling = sub.billingDateInCurrentMonthIfDayHasArrived(on: now) {
+            let transactionDate = scheduledBilling > now ? now : scheduledBilling
+            guard await logBilling(
+                sub,
+                transactionDate: transactionDate,
+                checkpointDate: scheduledBilling,
+                txRepo: txRepo
+            ) else { return }
+            checkpoint = scheduledBilling
+            newCheckpoint = scheduledBilling
             loggedCount += 1
         }
 
@@ -139,7 +145,12 @@ final class SubscriptionService: @unchecked Sendable {
                 continue
             }
 
-            guard await logBilling(sub, at: nextBilling, txRepo: txRepo) else { return }
+            guard await logBilling(
+                sub,
+                transactionDate: nextBilling,
+                checkpointDate: nextBilling,
+                txRepo: txRepo
+            ) else { return }
             loggedCount += 1
 
             checkpoint = nextBilling
@@ -161,7 +172,8 @@ final class SubscriptionService: @unchecked Sendable {
 
     private func logBilling(
         _ sub: Subscription,
-        at date: Date,
+        transactionDate: Date,
+        checkpointDate: Date,
         txRepo: TransactionRepository
     ) async -> Bool {
         do {
@@ -173,16 +185,16 @@ final class SubscriptionService: @unchecked Sendable {
                 direction: .debit,
                 merchantName: sub.name,
                 description: "訂閱費",
-                transactionDate: date,
+                transactionDate: transactionDate,
                 isConfirmed: true,
                 confidenceScore: 1.0,
                 parsingTier: .manual,
-                contentHash: "subscription:\(sub.id):\(Int(date.timeIntervalSince1970))"
+                contentHash: "subscription:\(sub.id):\(Int(checkpointDate.timeIntervalSince1970))"
             )
             _ = try await txRepo.create(tx)
             return true
         } catch {
-            AppLogger.app.error("processBillings: failed to log \(sub.name) for \(date): \(error.localizedDescription)")
+            AppLogger.app.error("processBillings: failed to log \(sub.name) for \(transactionDate): \(error.localizedDescription)")
             return false
         }
     }

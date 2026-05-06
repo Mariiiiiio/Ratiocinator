@@ -119,11 +119,12 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
         }
     }
 
-    /// Most recent scheduled billing date in the current calendar month,
-    /// provided that date has already elapsed. Used when a subscription is
-    /// first created so the current month's already-paid charge appears in
-    /// transaction history without waiting until next month.
-    func latestBillingDateInCurrentMonth(onOrBefore now: Date = Date()) -> Date? {
+    /// Scheduled billing date in the current calendar month if its *day* has
+    /// arrived. This intentionally ignores the 9am reminder time: users think
+    /// of subscriptions by date, not by a precise hour. If the billing day is
+    /// today at 6:30am, creating the subscription should still log this cycle's
+    /// charge immediately.
+    func billingDateInCurrentMonthIfDayHasArrived(on now: Date = Date()) -> Date? {
         guard status == .active else { return nil }
         let cal = Calendar.current
         let comps = cal.dateComponents([.year, .month], from: now)
@@ -133,10 +134,12 @@ struct Subscription: Codable, FetchableRecord, PersistableRecord, Identifiable, 
             return nil
         }
 
-        guard let billingDate = clampedDate(year: year, month: month, day: billingDay, calendar: cal),
-              billingDate <= now else {
+        guard let billingDate = clampedDate(year: year, month: month, day: billingDay, calendar: cal) else {
             return nil
         }
+        let billingDayStart = cal.startOfDay(for: billingDate)
+        let todayStart = cal.startOfDay(for: now)
+        guard billingDayStart <= todayStart else { return nil }
         return billingDate
     }
 
