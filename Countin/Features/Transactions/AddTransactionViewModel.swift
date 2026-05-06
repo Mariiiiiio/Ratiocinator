@@ -63,6 +63,11 @@ final class AddTransactionViewModel {
             merchantName       = tx.merchantName ?? ""
             date               = tx.transactionDate
             note               = tx.description ?? ""
+        } else {
+            // Always reflect "now" when the add sheet is opened — the VM's
+            // init-time Date() can be stale if the sheet is re-presented later
+            // in the app session.
+            date = Date()
         }
         await loadCategories()
         if selectedCategoryId == nil {
