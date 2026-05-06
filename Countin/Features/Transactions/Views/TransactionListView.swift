@@ -151,7 +151,11 @@ struct TransactionListView: View {
                             Button {
                                 editTarget = tx
                             } label: {
-                                TransactionRowView(transaction: tx, category: vm.category(for: tx))
+                                TransactionRowView(
+                                    transaction: tx,
+                                    category: vm.category(for: tx),
+                                    showsTime: true
+                                )
                             }
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -195,12 +199,22 @@ struct TransactionRowView: View {
     let transaction: DBTransaction
     let category: Category?
     let showsDate: Bool
+    let showsTime: Bool
 
-    init(transaction: DBTransaction, category: Category? = nil, showsDate: Bool = false) {
+    init(
+        transaction: DBTransaction,
+        category: Category? = nil,
+        showsDate: Bool = false,
+        showsTime: Bool = false
+    ) {
         self.transaction = transaction
         self.category = category
         self.showsDate = showsDate
+        self.showsTime = showsTime
     }
+
+    /// Convenience for "detailed" mode (both date + time + note shown).
+    var detailed: Bool { showsDate || showsTime }
 
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
@@ -223,7 +237,7 @@ struct TransactionRowView: View {
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
-                if showsDate, let note = transaction.description, !note.isEmpty {
+                if detailed, let note = transaction.description, !note.isEmpty {
                     Text(note)
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -238,7 +252,7 @@ struct TransactionRowView: View {
                 Text(transaction.displayAmount)
                     .font(DesignTokens.Typography.amountInline())
                     .foregroundColor(amountColor)
-                if showsDate {
+                if showsTime {
                     Text(timeOfDayString)
                         .font(.caption2)
                         .foregroundColor(.secondary)

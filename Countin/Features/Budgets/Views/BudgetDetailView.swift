@@ -197,7 +197,8 @@ struct BudgetDetailView: View {
                             TransactionRowView(
                                 transaction: tx,
                                 category: vm.category(for: tx),
-                                showsDate: true
+                                showsDate: true,
+                                showsTime: true
                             )
                             .padding(.vertical, DesignTokens.Spacing.xs)
                         }

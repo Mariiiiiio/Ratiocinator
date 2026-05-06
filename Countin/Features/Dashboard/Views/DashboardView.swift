@@ -144,7 +144,8 @@ struct RecentTransactionsView: View {
                         TransactionRowView(
                             transaction: transaction,
                             category: transaction.categoryId.flatMap { categoryMap[$0] },
-                            showsDate: true
+                            showsDate: true,
+                            showsTime: true
                         )
                     }
                     .buttonStyle(.plain)
