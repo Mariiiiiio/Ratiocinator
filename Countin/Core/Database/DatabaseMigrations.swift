@@ -30,6 +30,10 @@ enum DatabaseMigrations {
             try Self.addBudgetsTable(db)
         }
 
+        migrator.registerMigration("v6_rename_expense_to_shopping") { db in
+            try Self.renameExpenseToShopping(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -183,6 +187,45 @@ enum DatabaseMigrations {
             options: .unique
         )
         try db.create(index: "budgets_syncStatus", on: "budgets", columns: ["syncStatus"])
+    }
+
+    // MARK: - V6: Rename "消費" → "購物" and merge with cat_shopping
+
+    /// Per user request: the cart-icon catch-all chip should read "購物" not
+    /// "消費". Since cat_shopping already exists with the same intent, merge:
+    ///   1. Reassign any rows referencing cat_shopping to cat_expense
+    ///   2. Delete cat_shopping
+    ///   3. Rename cat_expense's display name to "購物"
+    /// cat_expense keeps sortOrder=0 so it stays the first chip in the picker.
+    private static func renameExpenseToShopping(_ db: Database) throws {
+        // Move transactions
+        try db.execute(sql: """
+            UPDATE transactions SET categoryId = 'cat_expense'
+            WHERE categoryId = 'cat_shopping'
+        """)
+
+        // Budget table has UNIQUE(categoryId) — if both exist, prefer the
+        // cat_expense one and drop the cat_shopping one before reassigning.
+        try db.execute(sql: """
+            DELETE FROM budgets
+            WHERE categoryId = 'cat_shopping'
+              AND EXISTS (SELECT 1 FROM budgets WHERE categoryId = 'cat_expense')
+        """)
+        try db.execute(sql: """
+            UPDATE budgets SET categoryId = 'cat_expense'
+            WHERE categoryId = 'cat_shopping'
+        """)
+
+        // Clear any parentId references before deleting
+        try db.execute(sql: """
+            UPDATE categories SET parentId = NULL WHERE parentId = 'cat_shopping'
+        """)
+        try db.execute(sql: "DELETE FROM categories WHERE id = 'cat_shopping'")
+
+        // Rename the catch-all
+        try db.execute(sql: """
+            UPDATE categories SET name = '購物' WHERE id = 'cat_expense'
+        """)
     }
 
     // MARK: - V1 Schema
