@@ -194,14 +194,16 @@ struct TransactionListView: View {
 struct TransactionRowView: View {
     let transaction: DBTransaction
     let category: Category?
+    let showsDate: Bool
 
-    init(transaction: DBTransaction, category: Category? = nil) {
+    init(transaction: DBTransaction, category: Category? = nil, showsDate: Bool = false) {
         self.transaction = transaction
         self.category = category
+        self.showsDate = showsDate
     }
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
             ZStack {
                 Circle()
                     .fill(iconTint.opacity(0.15))
@@ -221,13 +223,28 @@ struct TransactionRowView: View {
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
+                if showsDate, let note = transaction.description, !note.isEmpty {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .italic()
+                        .lineLimit(2)
+                }
             }
 
             Spacer()
 
-            Text(transaction.displayAmount)
-                .font(DesignTokens.Typography.amountInline())
-                .foregroundColor(amountColor)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(transaction.displayAmount)
+                    .font(DesignTokens.Typography.amountInline())
+                    .foregroundColor(amountColor)
+                if showsDate {
+                    Text(timeOfDayString)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .monospacedDigit()
+                }
+            }
         }
         .padding(.vertical, 4)
     }
@@ -245,6 +262,9 @@ struct TransactionRowView: View {
 
     private var rowSubtitle: String? {
         var parts: [String] = []
+        if showsDate {
+            parts.append(dateString)
+        }
         // Only show category as subtitle when we used merchant for the title;
         // otherwise the title already is the category.
         if let m = transaction.merchantName, !m.isEmpty, let cat = category {
@@ -254,6 +274,19 @@ struct TransactionRowView: View {
             parts.append("末碼\(last4)")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var dateString: String {
+        let f = DateFormatter()
+        f.dateFormat = "M/d (E)"
+        f.locale = Locale(identifier: "zh_Hant_TW")
+        return f.string(from: transaction.transactionDate)
+    }
+
+    private var timeOfDayString: String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: transaction.transactionDate)
     }
 
     private var iconName: String {

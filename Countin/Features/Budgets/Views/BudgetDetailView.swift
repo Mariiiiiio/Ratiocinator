@@ -194,8 +194,12 @@ struct BudgetDetailView: View {
                         Button {
                             editTarget = tx
                         } label: {
-                            TransactionRowView(transaction: tx, category: vm.category(for: tx))
-                                .padding(.vertical, DesignTokens.Spacing.xs)
+                            TransactionRowView(
+                                transaction: tx,
+                                category: vm.category(for: tx),
+                                showsDate: true
+                            )
+                            .padding(.vertical, DesignTokens.Spacing.xs)
                         }
                         .buttonStyle(.plain)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
