@@ -143,7 +143,8 @@ struct RecentTransactionsView: View {
                     NavigationLink(destination: TransactionDetailView(transaction: transaction)) {
                         TransactionRowView(
                             transaction: transaction,
-                            category: transaction.categoryId.flatMap { categoryMap[$0] }
+                            category: transaction.categoryId.flatMap { categoryMap[$0] },
+                            showsDate: true
                         )
                     }
                     .buttonStyle(.plain)
