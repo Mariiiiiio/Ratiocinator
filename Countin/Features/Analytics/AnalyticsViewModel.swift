@@ -10,10 +10,14 @@ final class AnalyticsViewModel {
     var breakdown: [AnalyticsService.CategoryTotal] = []
     var daily: [AnalyticsService.DailyTotal] = []
     var topMerchants: [AnalyticsService.MerchantTotal] = []
+    var currentMonthPreview: MonthlyReportRecord?
+    var latestMonthlyReport: MonthlyReportRecord?
     var isLoading = false
     var error: String?
 
     private let svc = AnalyticsService.shared
+    private let reportService = MonthlyReportService.shared
+    private let reportRepo = MonthlyReportRepository()
 
     func load() async {
         isLoading = true
@@ -24,9 +28,13 @@ final class AnalyticsViewModel {
             async let dailyTask    = svc.dailySpending(in: range)
             async let merchantsTask = svc.topMerchants(in: range, limit: 10)
             async let deltaTask    = svc.compareToPrevious(in: range)
+            async let previewTask  = reportService.previewCurrentMonth()
+            async let reportTask   = reportRepo.latest()
 
             (total, breakdown, daily, topMerchants, delta) = try await
                 (totalTask, breakdownTask, dailyTask, merchantsTask, deltaTask)
+            currentMonthPreview = try await previewTask
+            latestMonthlyReport = try await reportTask
         } catch {
             self.error = error.localizedDescription
         }

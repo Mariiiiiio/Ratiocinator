@@ -64,7 +64,7 @@ struct CustomDateRangeSheet: View {
             start = cal.date(byAdding: .day, value: -days, to: end) ?? end
         } label: {
             HStack {
-                Text(label)
+                Text(LocalizedStringKey(label))
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption)

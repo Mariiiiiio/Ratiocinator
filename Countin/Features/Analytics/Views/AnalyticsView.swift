@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AnalyticsView: View {
+    @Environment(\.locale) private var locale
     @State private var vm = AnalyticsViewModel()
 
     var body: some View {
@@ -13,7 +14,42 @@ struct AnalyticsView: View {
                     hero
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                    SpendingTrendChart(daily: vm.daily, timeRangeName: vm.range.displayName)
+                    if let preview = vm.currentMonthPreview {
+                        MonthlyReportSummaryCard(
+                            report: preview,
+                            title: "本月預覽",
+                            subtitle: "截至目前的即時分析",
+                            detailTitle: preview.previewTitle(locale: locale)
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
+                    }
+
+                    if let report = vm.latestMonthlyReport {
+                        MonthlyReportSummaryCard(report: report)
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                    }
+
+                    NavigationLink {
+                        MonthlyReportListView()
+                    } label: {
+                        HStack {
+                            Label("月報歷史", systemImage: "doc.text.magnifyingglass")
+                                .font(.headline)
+                            Spacer()
+                            Text("查看 / 重算")
+                                .font(.subheadline)
+                                .foregroundStyle(DesignTokens.Color.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(DesignTokens.Color.textTertiary)
+                        }
+                        .foregroundStyle(DesignTokens.Color.textPrimary)
+                        .cardStyle()
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
+
+                    SpendingTrendChart(daily: vm.daily, timeRangeName: vm.range.displayName(locale: locale))
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
                     CategoryBreakdownChart(breakdown: vm.breakdown)
@@ -32,10 +68,10 @@ struct AnalyticsView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("\(vm.range.displayName) 總支出")
+            Text(locale.countinUsesEnglish ? "\(vm.range.displayName(locale: locale)) Total Expenses" : "\(vm.range.displayName(locale: locale)) 總支出")
                 .font(.subheadline)
                 .foregroundStyle(DesignTokens.Color.textSecondary)
-            Text(vm.total.twdString)
+            Text(vm.total.twdString(locale: locale))
                 .font(DesignTokens.Typography.amountHero(size: 40))
                 .foregroundStyle(DesignTokens.Color.textPrimary)
 

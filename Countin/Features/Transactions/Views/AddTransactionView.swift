@@ -9,16 +9,23 @@ import SwiftUI
 /// Use as a `.sheet` from any host. Pass an existing transaction to edit;
 /// omit it (or pass nil) for add mode.
 struct AddTransactionView: View {
+    @Environment(\.locale) private var locale
 
     let editing: DBTransaction?
+    let initialType: TransactionType
     var onComplete: ((DBTransaction?) -> Void)?
 
     @State private var vm = AddTransactionViewModel()
     @State private var showDetails: Bool = true
     @Environment(\.dismiss) private var dismiss
 
-    init(editing: DBTransaction? = nil, onComplete: ((DBTransaction?) -> Void)? = nil) {
+    init(
+        editing: DBTransaction? = nil,
+        initialType: TransactionType = .expense,
+        onComplete: ((DBTransaction?) -> Void)? = nil
+    ) {
         self.editing = editing
+        self.initialType = initialType
         self.onComplete = onComplete
     }
 
@@ -64,7 +71,7 @@ struct AddTransactionView: View {
                 if let editing {
                     await vm.bootstrap(mode: .edit(editing))
                 } else {
-                    await vm.bootstrap(mode: .add)
+                    await vm.bootstrap(mode: .add, initialType: initialType)
                 }
             }
             .alert("儲存失敗", isPresented: errorBinding) {
@@ -79,8 +86,8 @@ struct AddTransactionView: View {
 
     private var typeSelector: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            typeButton(.expense, label: "消費", icon: "cart")
-            typeButton(.income, label: "收入", icon: "arrow.down.circle")
+            typeButton(.expense, label: locale.countinUsesEnglish ? "Expense" : "消費", icon: "cart")
+            typeButton(.income, label: locale.countinUsesEnglish ? "Income" : "收入", icon: "arrow.down.circle")
         }
     }
 
@@ -112,7 +119,7 @@ struct AddTransactionView: View {
                 withAnimation(DesignTokens.Motion.spring) { showDetails.toggle() }
             } label: {
                 HStack {
-                    Text(showDetails ? "收合備註 / 商家 / 日期" : "顯示備註 / 商家 / 日期")
+                    Text(showDetails ? expandedDetailsTitle : collapsedDetailsTitle)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(DesignTokens.Color.accent)
                     Spacer()
@@ -126,14 +133,16 @@ struct AddTransactionView: View {
             if showDetails {
                 VStack(spacing: DesignTokens.Spacing.md) {
                     merchantField
-                    itemsField
+                    if vm.transactionType != .income {
+                        itemsField
+                    }
                     DatePicker(
                         "時間",
                         selection: $vm.date,
                         displayedComponents: [.date, .hourAndMinute]
                     )
                     .font(.subheadline)
-                    TextField("備註（選填）", text: $vm.note, axis: .vertical)
+                    TextField(notePlaceholder, text: $vm.note, axis: .vertical)
                         .font(.subheadline)
                         .lineLimit(2...4)
                         .padding(DesignTokens.Spacing.md)
@@ -145,13 +154,36 @@ struct AddTransactionView: View {
         }
     }
 
+    private var expandedDetailsTitle: String {
+        if locale.countinUsesEnglish {
+            return vm.transactionType == .income ? "Hide source / note / date" : "Hide note / merchant / date"
+        }
+        return vm.transactionType == .income ? "收合收入來源 / 說明 / 日期" : "收合備註 / 商家 / 日期"
+    }
+
+    private var collapsedDetailsTitle: String {
+        if locale.countinUsesEnglish {
+            return vm.transactionType == .income ? "Show source / note / date" : "Show note / merchant / date"
+        }
+        return vm.transactionType == .income ? "顯示收入來源 / 說明 / 日期" : "顯示備註 / 商家 / 日期"
+    }
+
+    private var notePlaceholder: String {
+        if locale.countinUsesEnglish {
+            return vm.transactionType == .income ? "Income note (optional)" : "Note (optional)"
+        }
+        return vm.transactionType == .income ? "收入說明（選填）" : "備註（選填）"
+    }
+
     private var merchantField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: "storefront")
+                Image(systemName: vm.transactionType == .income ? "text.badge.plus" : "storefront")
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
-                Text("商家")
+                Text(vm.transactionType == .income
+                     ? (locale.countinUsesEnglish ? "Income Source" : "收入來源")
+                     : (locale.countinUsesEnglish ? "Merchant" : "商家"))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                 if !vm.merchantName.isEmpty {
@@ -167,10 +199,7 @@ struct AddTransactionView: View {
                 }
             }
 
-            // Quick-pick chips: matches when typing, recent merchants otherwise
-            let chipSource = vm.merchantSuggestions.isEmpty
-                ? vm.recentMerchants
-                : vm.merchantSuggestions
+            let chipSource = vm.sourceSuggestions
             if !chipSource.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: DesignTokens.Spacing.xs) {
@@ -183,7 +212,7 @@ struct AddTransactionView: View {
                 .scrollIndicators(.hidden)
             }
 
-            TextField("輸入新店家或從上方選擇", text: $vm.merchantName)
+            TextField(sourcePlaceholder, text: $vm.merchantName)
                 .font(.subheadline)
                 .padding(DesignTokens.Spacing.md)
                 .background(DesignTokens.Color.surfaceElevated)
@@ -194,6 +223,15 @@ struct AddTransactionView: View {
         }
     }
 
+    private var sourcePlaceholder: String {
+        if locale.countinUsesEnglish {
+            return vm.transactionType == .income
+                ? "Salary, freelance, dividends"
+                : "Enter a merchant or choose above"
+        }
+        return vm.transactionType == .income ? "如：薪資、接案、配息" : "輸入新店家或從上方選擇"
+    }
+
     private func merchantChip(_ suggestion: MerchantSuggestion) -> some View {
         let isSelected = vm.merchantName == suggestion.name
         return Button {
@@ -201,7 +239,7 @@ struct AddTransactionView: View {
             HapticFeedback.selection.play()
         } label: {
             HStack(spacing: 4) {
-                Text(suggestion.name)
+                Text(suggestion.name.localizedCategoryName(locale: locale))
                     .font(.caption.weight(.medium))
                 if suggestion.frequency > 1 {
                     Text("\(suggestion.frequency)")
@@ -240,7 +278,7 @@ struct AddTransactionView: View {
                     .foregroundStyle(DesignTokens.Color.textSecondary)
             }
             TextField(
-                "如：牛奶, 麵包, 蘋果（選填）",
+                locale.countinUsesEnglish ? "Milk, bread, apples (optional)" : "如：牛奶, 麵包, 蘋果（選填）",
                 text: $vm.items,
                 axis: .vertical
             )
@@ -275,7 +313,7 @@ struct AddTransactionView: View {
             Button {
                 Task { await saveAndDismiss() }
             } label: {
-                Text(vm.isEditing ? "更新" : "儲存")
+                Text(LocalizedStringKey(vm.isEditing ? "更新" : "儲存"))
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)

@@ -39,7 +39,7 @@ struct AccountView: View {
                 Task { await auth.signOut() }
             }
         } message: {
-            Text("本機資料會清除。重新以同一個 Apple ID 登入後，資料會從 iCloud 還原。")
+            Text("這只會清除本機登入狀態，不會刪除你的記帳資料或 iCloud 資料。重新登入後會再次同步。")
         }
     }
 }

@@ -70,6 +70,8 @@ struct AddTransactionIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        try DatabaseManager.shared.setup()
+
         let date = Date()
         let txType = kind.asTransactionType
         let direction = kind.direction

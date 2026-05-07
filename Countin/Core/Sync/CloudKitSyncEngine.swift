@@ -31,6 +31,7 @@ final class CloudKitSyncEngine {
     private let publisher = SyncStatusPublisher.shared
     private let dbManager = DatabaseManager.shared
     private let zoneCreatedKey = "com.countin.sync.zoneCreated"
+    private var autoDrainTask: Task<Void, Never>?
 
     private init() {
         let container = CKContainer(identifier: Self.containerID)
@@ -71,6 +72,7 @@ final class CloudKitSyncEngine {
             }
             try await queue.enqueueUpsert(recordType: recordType, rowId: rowId)
             publisher.setPendingCount((try? await queue.count()) ?? 0)
+            scheduleAutoDrain()
         } catch {
             AppLogger.app.error("Failed to enqueue upsert: \(error.localizedDescription)")
         }
@@ -80,6 +82,7 @@ final class CloudKitSyncEngine {
         do {
             try await queue.enqueueDelete(recordType: recordType, rowId: rowId)
             publisher.setPendingCount((try? await queue.count()) ?? 0)
+            scheduleAutoDrain()
         } catch {
             AppLogger.app.error("Failed to enqueue delete: \(error.localizedDescription)")
         }
@@ -123,6 +126,28 @@ final class CloudKitSyncEngine {
             try await queue.remove(id: id)
         }
         publisher.setPendingCount((try? await queue.count()) ?? 0)
+    }
+
+    private func scheduleAutoDrain() {
+        autoDrainTask?.cancel()
+        autoDrainTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 500_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self else { return }
+
+            self.publisher.beginSync()
+            do {
+                try await self.ensureZone()
+                try await self.drainQueue()
+                self.publisher.completeSync()
+            } catch {
+                AppLogger.app.error("Auto CloudKit drain failed: \(error.localizedDescription)")
+                self.publisher.failSync(error.localizedDescription)
+            }
+        }
     }
 
     // MARK: - Pull
@@ -177,6 +202,42 @@ final class CloudKitSyncEngine {
             try await drainQueue()
         } catch {
             AppLogger.app.error("Silent-push sync failed: \(error.localizedDescription)")
+        }
+    }
+
+    func iCloudAccountStatusText() async -> String {
+        let result: Result<CKAccountStatus, Error> = await withCheckedContinuation {
+            (continuation: CheckedContinuation<Result<CKAccountStatus, Error>, Never>) in
+            container.accountStatus { status, error in
+                if let error {
+                    continuation.resume(returning: .failure(error))
+                } else {
+                    continuation.resume(returning: .success(status))
+                }
+            }
+        }
+
+        do {
+            let status = try result.get()
+            let english = AppLanguage.currentLocale.countinUsesEnglish
+            switch status {
+            case .available:
+                return english ? "iCloud Available" : "iCloud 可用"
+            case .noAccount:
+                return english ? "Not signed in to iCloud" : "此裝置尚未登入 iCloud"
+            case .restricted:
+                return english ? "iCloud Restricted" : "iCloud 受到限制"
+            case .couldNotDetermine:
+                return english ? "Could not determine iCloud status" : "無法確認 iCloud 狀態"
+            case .temporarilyUnavailable:
+                return english ? "iCloud temporarily unavailable" : "iCloud 暫時無法使用"
+            @unknown default:
+                return english ? "Unknown iCloud status" : "未知 iCloud 狀態"
+            }
+        } catch {
+            return AppLanguage.currentLocale.countinUsesEnglish
+                ? "iCloud check failed: \(error.localizedDescription)"
+                : "iCloud 檢查失敗：\(error.localizedDescription)"
         }
     }
 
@@ -239,6 +300,13 @@ final class CloudKitSyncEngine {
             }
             guard let row else { return nil }
             let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "subscriptions", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .fixedIncome:
+            let row: FixedIncome? = try await dbManager.pool.read { db in
+                try FixedIncome.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "fixedIncomes", rowId: item.rowId)
             return row.toCKRecord(in: zoneID, existingRecordID: existingID)
         case .account, .card:
             // Account/Card mappers wired in Phase 3 once manual UI populates them.
@@ -311,6 +379,9 @@ final class CloudKitSyncEngine {
                 case CKRecordType.subscription:
                     let model = try Subscription.fromCKRecord(record)
                     try await upsert(model, table: "subscriptions", changeTag: record.recordChangeTag)
+                case CKRecordType.fixedIncome:
+                    let model = try FixedIncome.fromCKRecord(record)
+                    try await upsert(model, table: "fixedIncomes", changeTag: record.recordChangeTag)
                 default:
                     AppLogger.app.warning("Unknown CK record type: \(record.recordType)")
                 }
@@ -325,7 +396,11 @@ final class CloudKitSyncEngine {
         }
     }
 
-    private func upsert<T: PersistableRecord & Sendable>(_ model: T, table: String, changeTag: String?) async throws {
+    private func upsert<T: PersistableRecord & Identifiable & Sendable>(
+        _ model: T,
+        table: String,
+        changeTag: String?
+    ) async throws where T.ID == String {
         try await dbManager.pool.write { db in
             try model.save(db)
             try db.execute(
@@ -335,15 +410,16 @@ final class CloudKitSyncEngine {
                         cloudKitRecordID = id,
                         cloudKitChangeTag = ?,
                         lastSyncedAt = ?
+                    WHERE id = ?
                 """,
-                arguments: [changeTag, Date()]
+                arguments: [changeTag, Date(), model.id]
             )
         }
     }
 
     private func deleteIfExists(rowId: String) async throws {
         try await dbManager.pool.write { db in
-            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions"] {
+            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions", "fixedIncomes"] {
                 try db.execute(
                     sql: "DELETE FROM \(table) WHERE id = ?",
                     arguments: [rowId]
@@ -360,6 +436,7 @@ final class CloudKitSyncEngine {
         case CKRecordType.card:         return "cards"
         case CKRecordType.budget:       return "budgets"
         case CKRecordType.subscription: return "subscriptions"
+        case CKRecordType.fixedIncome:  return "fixedIncomes"
         default:                        return nil
         }
     }

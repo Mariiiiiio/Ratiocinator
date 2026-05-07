@@ -33,15 +33,20 @@ enum AnalyticsTimeRange: Sendable, Identifiable, Equatable, Hashable {
     }
 
     var displayName: String {
+        displayName(locale: AppLanguage.currentLocale)
+    }
+
+    func displayName(locale: Locale) -> String {
         switch self {
-        case .thisWeek:   return "本週"
-        case .thisMonth:  return "本月"
-        case .lastMonth:  return "上月"
-        case .thisYear:   return "今年"
-        case .allTime:    return "全部"
+        case .thisWeek:   return locale.countinUsesEnglish ? "This Week" : "本週"
+        case .thisMonth:  return locale.countinUsesEnglish ? "This Month" : "本月"
+        case .lastMonth:  return locale.countinUsesEnglish ? "Last Month" : "上月"
+        case .thisYear:   return locale.countinUsesEnglish ? "This Year" : "今年"
+        case .allTime:    return locale.countinUsesEnglish ? "All" : "全部"
         case .custom(let start, let end):
             let f = DateFormatter()
-            f.dateFormat = "M/d"
+            f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
+            f.dateFormat = locale.countinUsesEnglish ? "MMM d" : "M/d"
             return "\(f.string(from: start)) – \(f.string(from: end))"
         }
     }

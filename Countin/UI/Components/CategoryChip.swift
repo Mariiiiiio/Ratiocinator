@@ -5,6 +5,8 @@ import SwiftUI
 ///   - `.md` for the AddTransaction picker (default)
 ///   - `.lg` for the category-management list
 struct CategoryChip: View {
+    @Environment(\.locale) private var locale
+
     let category: Category
     let isSelected: Bool
     var size: Size = .md
@@ -51,7 +53,7 @@ struct CategoryChip: View {
             HStack(spacing: DesignTokens.Spacing.xs) {
                 Image(systemName: category.sfSymbol)
                     .font(size.iconFont)
-                Text(category.name)
+                Text(category.displayName(locale: locale))
                     .font(size.labelFont)
             }
             .padding(.horizontal, size.hPadding)

@@ -4,6 +4,8 @@ import SwiftUI
 /// SubscriptionListView. When no subscriptions exist, prompts the user to add
 /// the first one.
 struct SubscriptionSummaryCard: View {
+    @Environment(\.locale) private var locale
+
     let subscriptions: [SubscriptionService.ActiveSubscription]
     let monthlyTotal: Double
 
@@ -21,7 +23,7 @@ struct SubscriptionSummaryCard: View {
                     SubscriptionListView()
                 } label: {
                     HStack(spacing: 2) {
-                        Text(subscriptions.isEmpty ? "新增" : "管理")
+                        Text(LocalizedStringKey(subscriptions.isEmpty ? "新增" : "管理"))
                             .font(.subheadline)
                         Image(systemName: "chevron.right")
                             .font(.caption)
@@ -52,10 +54,10 @@ struct SubscriptionSummaryCard: View {
             Text("本月固定支出")
                 .font(.caption)
                 .foregroundStyle(DesignTokens.Color.textSecondary)
-            Text(monthlyTotal.twdString)
+            Text(monthlyTotal.twdString(locale: locale))
                 .font(DesignTokens.Typography.amountHero(size: 26))
                 .foregroundStyle(DesignTokens.Color.expense)
-            Text("\(activeCount) 個使用中")
+            Text(CountinL10n.itemCount(activeCount, singular: "active subscription", plural: "active subscriptions", zhUnit: "個使用中", locale: locale))
                 .font(.caption2)
                 .foregroundStyle(DesignTokens.Color.textTertiary)
         }
@@ -75,21 +77,14 @@ struct SubscriptionSummaryCard: View {
                 .font(.subheadline.weight(.medium))
             Spacer()
             if let days = active.daysUntilBilling {
-                Text(daysLabel(days))
+                Text(CountinL10n.daysLabel(days, locale: locale))
                     .font(.caption2)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
             }
-            Text(sub.amount.twdString)
+            Text(sub.amount.twdString(locale: locale))
                 .font(DesignTokens.Typography.amountInline(size: 13))
                 .foregroundStyle(DesignTokens.Color.expense)
         }
-    }
-
-    private func daysLabel(_ days: Int) -> String {
-        if days == 0 { return "今天" }
-        if days == 1 { return "明天" }
-        if days < 0 { return "過期" }
-        return "\(days) 天"
     }
 
     private var emptyState: some View {

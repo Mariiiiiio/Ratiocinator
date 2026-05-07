@@ -14,6 +14,8 @@ final class DatabaseManager: @unchecked Sendable {
     // MARK: - Setup
 
     func setup() throws {
+        if pool != nil { return }
+
         let databaseURL = try Self.databaseFileURL()
 
         var config = Configuration()

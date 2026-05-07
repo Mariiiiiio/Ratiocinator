@@ -9,6 +9,7 @@ enum CKRecordType {
     static let card         = "Card"
     static let budget       = "Budget"
     static let subscription = "Subscription"
+    static let fixedIncome  = "FixedIncome"
 }
 
 // MARK: - DBTransaction
@@ -223,6 +224,60 @@ extension Subscription: SyncableRecord {
             lastBilledAt: record["lastBilledAt"] as? Date,
             notes: record["notes"] as? String,
             websiteUrl: record["websiteUrl"] as? String,
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+// MARK: - FixedIncome
+
+extension FixedIncome: SyncableRecord {
+    static var ckRecordType: String { CKRecordType.fixedIncome }
+
+    var rowID: String { id }
+
+    func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
+        let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
+        let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
+        record["name"]      = name as CKRecordValue
+        record["amount"]    = amount as CKRecordValue
+        record["currency"]  = currency as CKRecordValue
+        record["payday"]    = payday as CKRecordValue
+        record["status"]    = status.rawValue as CKRecordValue
+        record["startedAt"] = startedAt as CKRecordValue
+        record["createdAt"] = createdAt as CKRecordValue
+        record["updatedAt"] = updatedAt as CKRecordValue
+        if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
+        if let endedAt { record["endedAt"] = endedAt as CKRecordValue }
+        if let lastPostedAt { record["lastPostedAt"] = lastPostedAt as CKRecordValue }
+        if let notes { record["notes"] = notes as CKRecordValue }
+        return record
+    }
+
+    static func fromCKRecord(_ record: CKRecord) throws -> FixedIncome {
+        guard let name = record["name"] as? String,
+              let amount = record["amount"] as? Double,
+              let currency = record["currency"] as? String,
+              let statusRaw = record["status"] as? String,
+              let status = Status(rawValue: statusRaw),
+              let startedAt = record["startedAt"] as? Date,
+              let createdAt = record["createdAt"] as? Date,
+              let updatedAt = record["updatedAt"] as? Date
+        else { throw CKMapperError.missingRequiredField(record: record.recordType) }
+
+        return FixedIncome(
+            id: record.recordID.recordName,
+            name: name,
+            amount: amount,
+            currency: currency,
+            payday: (record["payday"] as? Int) ?? 1,
+            categoryId: record["categoryId"] as? String,
+            status: status,
+            startedAt: startedAt,
+            endedAt: record["endedAt"] as? Date,
+            lastPostedAt: record["lastPostedAt"] as? Date,
+            notes: record["notes"] as? String,
             createdAt: createdAt,
             updatedAt: updatedAt
         )

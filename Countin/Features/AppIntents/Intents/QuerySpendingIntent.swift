@@ -27,6 +27,8 @@ struct QuerySpendingIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Double> {
+        try DatabaseManager.shared.setup()
+
         let bounds = timeRange.dateRange
         let total = try await fetchTotal(start: bounds.start, end: bounds.end, categoryId: category?.id)
 

@@ -123,8 +123,12 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
     }
 
     var displayAmount: String {
+        displayAmount(locale: AppLanguage.currentLocale)
+    }
+
+    func displayAmount(locale: Locale) -> String {
         let prefix = direction == .debit ? "-" : "+"
-        return "\(prefix)NT$\(Int(amount).formatted())"
+        return "\(prefix)\(amount.twdString(locale: locale))"
     }
 
     init(

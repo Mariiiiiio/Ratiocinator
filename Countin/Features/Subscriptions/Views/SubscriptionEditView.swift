@@ -3,6 +3,8 @@ import SwiftUI
 /// Add or edit a single subscription. Captures name, amount, cycle, billing
 /// day (and month for yearly), category, optional trial-end date, status.
 struct SubscriptionEditView: View {
+    @Environment(\.locale) private var locale
+
     let editing: Subscription?
     var onComplete: ((Subscription?) -> Void)?
 
@@ -149,7 +151,7 @@ struct SubscriptionEditView: View {
                 VStack(spacing: 0) {
                     Picker("週期", selection: $cycle) {
                         ForEach(Subscription.Cycle.allCases) { c in
-                            Text(c.displayName).tag(c)
+                            Text(c.displayName(locale: locale)).tag(c)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -158,7 +160,7 @@ struct SubscriptionEditView: View {
                     Divider()
 
                     Picker("扣款日", selection: $billingDay) {
-                        ForEach(1...31, id: \.self) { d in Text("\(d) 日").tag(d) }
+                        ForEach(1...31, id: \.self) { d in Text(locale.countinUsesEnglish ? "Day \(d)" : "\(d) 日").tag(d) }
                     }
                     .padding(.horizontal, DesignTokens.Spacing.md)
                     .padding(.vertical, DesignTokens.Spacing.sm)
@@ -166,7 +168,7 @@ struct SubscriptionEditView: View {
                     if cycle == .yearly {
                         Divider()
                         Picker("扣款月", selection: $billingMonth) {
-                            ForEach(1...12, id: \.self) { m in Text("\(m) 月").tag(m) }
+                            ForEach(1...12, id: \.self) { m in Text(billingMonthName(m)).tag(m) }
                         }
                         .padding(.horizontal, DesignTokens.Spacing.md)
                         .padding(.vertical, DesignTokens.Spacing.sm)
@@ -205,7 +207,7 @@ struct SubscriptionEditView: View {
                 field(label: "狀態", icon: "circle.dotted") {
                     Picker("狀態", selection: $status) {
                         ForEach(Subscription.Status.allCases) { s in
-                            Text(s.displayName).tag(s)
+                            Text(s.displayName(locale: locale)).tag(s)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -240,7 +242,7 @@ struct SubscriptionEditView: View {
             HStack(spacing: 4) {
                 Image(systemName: icon)
                     .font(.caption)
-                Text(label)
+                Text(LocalizedStringKey(label))
                     .font(.caption.weight(.medium))
             }
             .foregroundStyle(DesignTokens.Color.textSecondary)
@@ -254,9 +256,9 @@ struct SubscriptionEditView: View {
             $0.transactionType == "expense" || $0.transactionType == nil
         }
         return LazyVGrid(columns: columns, spacing: DesignTokens.Spacing.sm) {
-            categoryButton(label: "無分類", icon: "circle.dashed", colorHex: "#888888", id: nil)
+            categoryButton(label: locale.countinUsesEnglish ? "No Category" : "無分類", icon: "circle.dashed", colorHex: "#888888", id: nil)
             ForEach(candidates) { c in
-                categoryButton(label: c.name, icon: c.sfSymbol, colorHex: c.color, id: c.id)
+                categoryButton(label: c.displayName(locale: locale), icon: c.sfSymbol, colorHex: c.color, id: c.id)
             }
         }
     }
@@ -271,7 +273,7 @@ struct SubscriptionEditView: View {
                 Image(systemName: icon)
                     .font(.callout)
                     .foregroundStyle(Color(hex: colorHex))
-                Text(label)
+                Text(LocalizedStringKey(label))
                     .font(.caption2.weight(.medium))
                     .lineLimit(1)
             }
@@ -289,13 +291,20 @@ struct SubscriptionEditView: View {
         .buttonStyle(.pressable)
     }
 
+    private func billingMonthName(_ month: Int) -> String {
+        guard locale.countinUsesEnglish else { return "\(month) 月" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        return formatter.monthSymbols[max(0, min(11, month - 1))]
+    }
+
     // MARK: - Save bar
 
     private var saveBar: some View {
         Button {
             Task { await save() }
         } label: {
-            Text(isEditing ? "更新" : "儲存")
+            Text(LocalizedStringKey(isEditing ? "更新" : "儲存"))
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)

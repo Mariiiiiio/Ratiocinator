@@ -8,6 +8,8 @@ import SwiftUI
 /// Width caps visually at 100% even when the underlying ratio exceeds it; the
 /// over-budget state is communicated via color rather than overflow.
 struct BudgetProgressBar: View {
+    @Environment(\.locale) private var locale
+
     let progress: BudgetService.BudgetProgress
     var compact: Bool = false
 
@@ -29,7 +31,7 @@ struct BudgetProgressBar: View {
                         .font(.caption)
                         .foregroundStyle(Color(hex: category.color))
                 }
-                Text(progress.category?.name ?? "全部支出")
+                Text(progress.category?.displayName(locale: locale) ?? "全部支出".localizedCategoryName(locale: locale))
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 Text("\(Int(progress.ratio * 100))%")
@@ -50,18 +52,20 @@ struct BudgetProgressBar: View {
 
             if !compact {
                 HStack {
-                    Text(progress.spent.twdString)
+                    Text(progress.spent.twdString(locale: locale))
                         .font(.caption)
                         .foregroundStyle(color)
                     Text(" / ")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textTertiary)
-                    Text(progress.budget.monthlyAmount.twdString)
+                    Text(progress.budget.monthlyAmount.twdString(locale: locale))
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textSecondary)
                     Spacer()
                     if progress.isOverBudget {
-                        Text("超支 \((progress.spent - progress.budget.monthlyAmount).twdString)")
+                        Text(locale.countinUsesEnglish
+                             ? "Over by \((progress.spent - progress.budget.monthlyAmount).twdString(locale: locale))"
+                             : "超支 \((progress.spent - progress.budget.monthlyAmount).twdString(locale: locale))")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(DesignTokens.Color.expense)
                     }

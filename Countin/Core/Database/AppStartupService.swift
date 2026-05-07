@@ -9,11 +9,16 @@ final class AppStartupService: @unchecked Sendable {
     func bootstrap() async throws {
         try DatabaseManager.shared.setup()
         // Catch up subscription billings that elapsed while the app was
-        // closed, then refresh local notification reminders for upcoming
-        // renewals. Order matters: bill first so `lastBilledAt` is current
-        // before notifications are scheduled.
+        // closed, and fixed incomes whose payday has arrived.
         await SubscriptionService.shared.processBillings()
+        await FixedIncomeService.shared.processPostings()
+        do {
+            _ = try await MonthlyReportService.shared.generateIfMissingForPreviousMonth()
+        } catch {
+            AppLogger.app.error("Monthly report generation failed: \(error.localizedDescription)")
+        }
         Task { await SubscriptionNotificationService.shared.reschedule() }
+        Task { await MonthlyReportNotificationService.shared.scheduleNextMonthlyReminder() }
         AppLogger.app.info("App bootstrap complete")
     }
 }

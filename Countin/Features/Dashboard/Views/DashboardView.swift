@@ -1,8 +1,11 @@
 import SwiftUI
 
 struct DashboardView: View {
+    @Environment(\.locale) private var locale
+
     @State private var vm = DashboardViewModel()
     @State private var showAddSheet = false
+    @AppStorage("countin.hideSensitiveAmounts") private var hideSensitiveAmounts = false
 
     var body: some View {
         NavigationStack {
@@ -12,12 +15,23 @@ struct DashboardView: View {
                         CashFlowSummaryCard(
                             income: vm.monthlyIncome,
                             expenses: vm.monthlyExpenses,
-                            remaining: vm.remainingThisMonth
+                            remaining: vm.remainingThisMonth,
+                            cumulativeSurplus: vm.cumulativeSurplus,
+                            hideAmounts: hideSensitiveAmounts,
+                            onTogglePrivacy: { hideSensitiveAmounts.toggle() }
                         )
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
                         BudgetSummaryCard(progresses: vm.budgetProgresses)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
+
+                        FixedIncomeSummaryCard(
+                            incomes: vm.fixedIncomes,
+                            monthlyTotal: vm.fixedIncomeMonthlyTotal,
+                            hideAmounts: hideSensitiveAmounts,
+                            onTogglePrivacy: { hideSensitiveAmounts.toggle() }
+                        )
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
 
                         SubscriptionSummaryCard(
                             subscriptions: vm.subscriptions,
@@ -46,6 +60,9 @@ struct DashboardView: View {
                     Task { await vm.load() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .countinSubscriptionsChanged)) { _ in
+                    Task { await vm.load() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .countinFixedIncomesChanged)) { _ in
                     Task { await vm.load() }
                 }
 
@@ -81,16 +98,21 @@ struct DashboardView: View {
                 )
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("新增交易")
+        .accessibilityLabel(Text("新增交易"))
     }
 }
 
 // MARK: - Cash Flow Summary
 
 private struct CashFlowSummaryCard: View {
+    @Environment(\.locale) private var locale
+
     let income: Double
     let expenses: Double
     let remaining: Double
+    let cumulativeSurplus: Double
+    let hideAmounts: Bool
+    let onTogglePrivacy: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -101,9 +123,18 @@ private struct CashFlowSummaryCard: View {
                 Text(remaining >= 0 ? "可用餘額" : "本月超支")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(remaining >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
+                Button(action: onTogglePrivacy) {
+                    Image(systemName: hideAmounts ? "eye.slash" : "eye")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DesignTokens.Color.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(DesignTokens.Color.surfaceElevated))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey(hideAmounts ? "顯示金額" : "隱藏金額")))
             }
 
-            Text(remaining.twdString)
+            Text(String.privateAmount(remaining.twdString(locale: locale), hidden: hideAmounts))
                 .font(DesignTokens.Typography.amountHero(size: 34))
                 .foregroundStyle(remaining >= 0 ? DesignTokens.Color.textPrimary : DesignTokens.Color.expense)
                 .contentTransition(.numericText())
@@ -111,6 +142,18 @@ private struct CashFlowSummaryCard: View {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 metric(title: "收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
                 metric(title: "支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
+            }
+
+            Divider()
+
+            HStack {
+                Label("累積盈餘", systemImage: "sum")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Spacer()
+                Text(String.privateAmount(cumulativeSurplus.twdString(locale: locale), hidden: hideAmounts))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(cumulativeSurplus >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
             }
         }
         .cardStyle()
@@ -124,10 +167,10 @@ private struct CashFlowSummaryCard: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(color.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
-                Text(value.twdString)
+                Text(String.privateAmount(value.twdString(locale: locale), hidden: hideAmounts))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)

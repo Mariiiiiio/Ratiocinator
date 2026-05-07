@@ -3,6 +3,8 @@ import SwiftUI
 /// Top-N merchants ranked by total spend in the range. Each row is a horizontal
 /// bar whose width is proportional to the largest merchant's total.
 struct TopMerchantsList: View {
+    @Environment(\.locale) private var locale
+
     let merchants: [AnalyticsService.MerchantTotal]
 
     private var maxTotal: Double {
@@ -11,7 +13,7 @@ struct TopMerchantsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text("熱門商家 Top \(merchants.count)")
+            Text(locale.countinUsesEnglish ? "Top \(merchants.count) Merchants" : "熱門商家 Top \(merchants.count)")
                 .font(.headline)
 
             if merchants.isEmpty {
@@ -35,6 +37,8 @@ struct TopMerchantsList: View {
 }
 
 private struct MerchantRow: View {
+    @Environment(\.locale) private var locale
+
     let merchant: AnalyticsService.MerchantTotal
     let relativeWidth: Double
 
@@ -45,7 +49,7 @@ private struct MerchantRow: View {
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 Spacer(minLength: DesignTokens.Spacing.sm)
-                Text(merchant.total.twdString)
+                Text(merchant.total.twdString(locale: locale))
                     .font(DesignTokens.Typography.amountInline(size: 14))
                     .foregroundStyle(DesignTokens.Color.expense)
             }
@@ -61,7 +65,7 @@ private struct MerchantRow: View {
             }
             .frame(height: 6)
 
-            Text("\(merchant.count) 次")
+            Text(locale.countinUsesEnglish ? "\(merchant.count) times" : "\(merchant.count) 次")
                 .font(.caption2)
                 .foregroundStyle(DesignTokens.Color.textTertiary)
         }

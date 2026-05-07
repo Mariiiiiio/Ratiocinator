@@ -50,6 +50,14 @@ enum DatabaseMigrations {
             try db.execute(sql: "ALTER TABLE subscriptions ADD COLUMN lastBilledAt DATETIME")
         }
 
+        migrator.registerMigration("v11_fixed_incomes") { db in
+            try Self.addFixedIncomesTable(db)
+        }
+
+        migrator.registerMigration("v12_monthly_reports") { db in
+            try Self.addMonthlyReportsTable(db)
+        }
+
         try migrator.migrate(writer)
     }
 
@@ -294,6 +302,69 @@ enum DatabaseMigrations {
         }
         try db.create(index: "subscriptions_status", on: "subscriptions", columns: ["status"])
         try db.create(index: "subscriptions_syncStatus", on: "subscriptions", columns: ["syncStatus"])
+    }
+
+    // MARK: - V11: Fixed incomes
+
+    /// Monthly recurring income sources. These mirror subscriptions, but post
+    /// confirmed income transactions instead of expenses.
+    private static func addFixedIncomesTable(_ db: Database) throws {
+        try db.create(table: "fixedIncomes") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("name", .text).notNull()
+            t.column("amount", .double).notNull()
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("payday", .integer).notNull().defaults(to: 1)
+            t.column("categoryId", .text).references("categories")
+            t.column("status", .text).notNull().defaults(to: "active")
+            t.column("startedAt", .datetime).notNull()
+            t.column("endedAt", .datetime)
+            t.column("lastPostedAt", .datetime)
+            t.column("notes", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        try db.create(index: "fixedIncomes_status", on: "fixedIncomes", columns: ["status"])
+        try db.create(index: "fixedIncomes_syncStatus", on: "fixedIncomes", columns: ["syncStatus"])
+    }
+
+    // MARK: - V12: Monthly reports
+
+    /// Generated report snapshots. One row per month; reports preserve the
+    /// generated state even if the user later backfills older transactions.
+    private static func addMonthlyReportsTable(_ db: Database) throws {
+        try db.create(table: "monthlyReports") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("year", .integer).notNull()
+            t.column("month", .integer).notNull()
+            t.column("generatedAt", .datetime).notNull()
+            t.column("incomeTotal", .double).notNull()
+            t.column("expenseTotal", .double).notNull()
+            t.column("surplus", .double).notNull()
+            t.column("savingsRate", .double).notNull()
+            t.column("previousIncomeTotal", .double).notNull().defaults(to: 0)
+            t.column("previousExpenseTotal", .double).notNull().defaults(to: 0)
+            t.column("previousSurplus", .double).notNull().defaults(to: 0)
+            t.column("topCategoryName", .text)
+            t.column("topCategoryAmount", .double).notNull().defaults(to: 0)
+            t.column("topMerchantName", .text)
+            t.column("topMerchantAmount", .double).notNull().defaults(to: 0)
+            t.column("insightJson", .text).notNull()
+            t.column("snapshotJson", .text).notNull()
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(
+            index: "monthlyReports_year_month_unique",
+            on: "monthlyReports",
+            columns: ["year", "month"],
+            options: .unique
+        )
+        try db.create(index: "monthlyReports_generatedAt", on: "monthlyReports", columns: ["generatedAt"])
     }
 
     // MARK: - V1 Schema

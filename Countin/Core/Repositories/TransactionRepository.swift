@@ -165,6 +165,30 @@ final class TransactionRepository: Repository, @unchecked Sendable {
         )
     }
 
+    func cumulativeSurplus() async throws -> Double {
+        try await db.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT
+                      COALESCE(SUM(CASE
+                        WHEN type IN ('income','refund') THEN amount
+                        ELSE 0
+                      END), 0) as incomeTotal,
+                      COALESCE(SUM(CASE
+                        WHEN type IN ('expense','creditCardCharge','fee') THEN amount
+                        ELSE 0
+                      END), 0) as expenseTotal
+                    FROM transactions
+                    WHERE isConfirmed = 1
+                """
+            )
+            let incomeTotal = rows.first?["incomeTotal"] as? Double ?? 0
+            let expenseTotal = rows.first?["expenseTotal"] as? Double ?? 0
+            return incomeTotal - expenseTotal
+        }
+    }
+
     func findPotentialDuplicates(
         amount: Double,
         date: Date,

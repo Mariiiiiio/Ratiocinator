@@ -21,10 +21,14 @@ final class TransactionListViewModel {
         case current, last, all
         var id: String { rawValue }
         var displayName: String {
+            displayName(locale: AppLanguage.currentLocale)
+        }
+
+        func displayName(locale: Locale) -> String {
             switch self {
-            case .current: return "本月"
-            case .last:    return "上個月"
-            case .all:     return "全部"
+            case .current: return locale.countinUsesEnglish ? "This Month" : "本月"
+            case .last:    return locale.countinUsesEnglish ? "Last Month" : "上個月"
+            case .all:     return locale.countinUsesEnglish ? "All" : "全部"
             }
         }
     }

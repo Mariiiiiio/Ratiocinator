@@ -2,30 +2,46 @@ import Foundation
 
 extension Date {
     var relativeString: String {
+        relativeString(locale: AppLanguage.currentLocale)
+    }
+
+    func relativeString(locale: Locale) -> String {
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "zh_TW")
+        formatter.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         formatter.unitsStyle = .full
         return formatter.localizedString(for: self, relativeTo: Date())
     }
 
     var shortDateString: String {
+        shortDateString(locale: AppLanguage.currentLocale)
+    }
+
+    func shortDateString(locale: Locale) -> String {
         let f = DateFormatter()
-        f.dateFormat = "MM/dd HH:mm"
-        f.locale = Locale(identifier: "zh_TW")
+        f.dateFormat = locale.countinUsesEnglish ? "MMM d, HH:mm" : "MM/dd HH:mm"
+        f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         return f.string(from: self)
     }
 
     var monthDayString: String {
+        monthDayString(locale: AppLanguage.currentLocale)
+    }
+
+    func monthDayString(locale: Locale) -> String {
         let f = DateFormatter()
-        f.dateFormat = "M月d日"
-        f.locale = Locale(identifier: "zh_TW")
+        f.dateFormat = locale.countinUsesEnglish ? "MMM d" : "M月d日"
+        f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         return f.string(from: self)
     }
 
     var yearMonthString: String {
+        yearMonthString(locale: AppLanguage.currentLocale)
+    }
+
+    func yearMonthString(locale: Locale) -> String {
         let f = DateFormatter()
-        f.dateFormat = "yyyy年MM月"
-        f.locale = Locale(identifier: "zh_TW")
+        f.dateFormat = locale.countinUsesEnglish ? "MMMM yyyy" : "yyyy年MM月"
+        f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         return f.string(from: self)
     }
 

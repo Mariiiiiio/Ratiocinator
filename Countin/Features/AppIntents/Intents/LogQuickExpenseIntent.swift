@@ -31,6 +31,8 @@ struct LogQuickExpenseIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        try DatabaseManager.shared.setup()
+
         guard amount > 0 else {
             return .result(dialog: IntentDialog("金額需大於 0。"))
         }

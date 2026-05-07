@@ -57,6 +57,8 @@ final class BudgetDetailViewModel {
 /// Detail view for one budget: large progress display, schedule info, and the
 /// list of transactions within the current period that drove the spending.
 struct BudgetDetailView: View {
+    @Environment(\.locale) private var locale
+
     @State private var vm: BudgetDetailViewModel
     @State private var showEditBudget = false
     @State private var editTarget: DBTransaction?
@@ -78,7 +80,9 @@ struct BudgetDetailView: View {
 
             if let pending = pendingDelete {
                 UndoToast(
-                    message: "已刪除「\(pending.merchantName ?? vm.category(for: pending)?.name ?? pending.type.displayName)」",
+                    message: locale.countinUsesEnglish
+                        ? "Deleted \"\(pending.merchantName ?? vm.category(for: pending)?.displayName(locale: locale) ?? pending.type.displayName(locale: locale))\""
+                        : "已刪除「\(pending.merchantName ?? vm.category(for: pending)?.displayName(locale: locale) ?? pending.type.displayName(locale: locale))」",
                     onUndo: {
                         // Restore — re-add to local list. Actual DB delete hadn't run yet.
                         vm.transactions.append(pending)
@@ -124,7 +128,9 @@ struct BudgetDetailView: View {
     }
 
     private var progressTitle: String {
-        vm.progress?.category?.name ?? vm.budget.categoryId.flatMap { vm.categoryMap[$0]?.name } ?? "全部支出"
+        vm.progress?.category?.displayName(locale: locale)
+            ?? vm.budget.categoryId.flatMap { vm.categoryMap[$0]?.displayName(locale: locale) }
+            ?? "全部支出".localizedCategoryName(locale: locale)
     }
 
     // MARK: - Header
@@ -143,7 +149,7 @@ struct BudgetDetailView: View {
                         )
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.category?.name ?? "全部支出")
+                        Text(p.category?.displayName(locale: locale) ?? "全部支出".localizedCategoryName(locale: locale))
                             .font(.title3.weight(.semibold))
                         Text(periodLabel(start: p.periodStart, end: p.periodEnd))
                             .font(.caption)
@@ -161,7 +167,7 @@ struct BudgetDetailView: View {
 
             Divider()
 
-            Label(vm.budget.resetDescription, systemImage: "arrow.counterclockwise.circle")
+            Label(resetDescription(vm.budget), systemImage: "arrow.counterclockwise.circle")
                 .font(.caption)
                 .foregroundStyle(DesignTokens.Color.textSecondary)
         }
@@ -171,6 +177,7 @@ struct BudgetDetailView: View {
     private func periodLabel(start: Date, end: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy/M/d HH:mm"
+        f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         let endDisplay = end.addingTimeInterval(-1)
         return "\(f.string(from: start)) – \(f.string(from: endDisplay))"
     }
@@ -183,13 +190,13 @@ struct BudgetDetailView: View {
                 Text("本期消費")
                     .font(.headline)
                 Spacer()
-                Text("\(vm.transactions.count) 筆")
+                Text(CountinL10n.itemCount(vm.transactions.count, singular: "transaction", plural: "transactions", zhUnit: "筆", locale: locale))
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
             }
 
             if vm.transactions.isEmpty {
-                Text(vm.isLoading ? "載入中…" : "本期間尚無消費")
+                Text(LocalizedStringKey(vm.isLoading ? "載入中…" : "本期間尚無消費"))
                     .font(.subheadline)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,5 +237,15 @@ struct BudgetDetailView: View {
             }
         }
         .cardStyle()
+    }
+
+    private func resetDescription(_ budget: Budget) -> String {
+        let f = NumberFormatter()
+        f.minimumIntegerDigits = 2
+        let hh = f.string(from: NSNumber(value: budget.resetHour)) ?? "00"
+        let mm = f.string(from: NSNumber(value: budget.resetMinute)) ?? "00"
+        return locale.countinUsesEnglish
+            ? "Resets monthly on day \(budget.resetDayOfMonth) at \(hh):\(mm)"
+            : budget.resetDescription
     }
 }

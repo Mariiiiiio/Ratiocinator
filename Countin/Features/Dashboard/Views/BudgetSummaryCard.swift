@@ -4,6 +4,8 @@ import SwiftUI
 /// (over-budget items first), with a tap-through to the full BudgetListView.
 /// When no budgets exist, prompts the user to set one up.
 struct BudgetSummaryCard: View {
+    @Environment(\.locale) private var locale
+
     let progresses: [BudgetService.BudgetProgress]
 
     private var visible: [BudgetService.BudgetProgress] {
@@ -20,7 +22,7 @@ struct BudgetSummaryCard: View {
                     BudgetListView()
                 } label: {
                     HStack(spacing: 2) {
-                        Text(progresses.isEmpty ? "新增" : "管理")
+                        Text(LocalizedStringKey(progresses.isEmpty ? "新增" : "管理"))
                             .font(.subheadline)
                         Image(systemName: "chevron.right")
                             .font(.caption)
@@ -39,7 +41,9 @@ struct BudgetSummaryCard: View {
                 }
 
                 if progresses.count > 3 {
-                    Text("還有 \(progresses.count - 3) 筆預算")
+                    Text(locale.countinUsesEnglish
+                         ? "\(progresses.count - 3) more budgets"
+                         : "還有 \(progresses.count - 3) 筆預算")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textTertiary)
                 }

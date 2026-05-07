@@ -3,6 +3,8 @@ import SwiftUI
 /// Add/edit a single budget. Picks an expense category (or "全部支出" total)
 /// and sets a monthly amount.
 struct BudgetEditView: View {
+    @Environment(\.locale) private var locale
+
     let editing: Budget?
     var onComplete: ((Budget?) -> Void)?
 
@@ -75,7 +77,7 @@ struct BudgetEditView: View {
         return LazyVGrid(columns: columns, spacing: DesignTokens.Spacing.sm) {
             // "All" budget option
             CategoryButton(
-                label: "全部支出",
+                label: "全部支出".localizedCategoryName(locale: locale),
                 icon: "circle.grid.2x2",
                 colorHex: "#888888",
                 isSelected: selectedCategoryId == nil,
@@ -86,7 +88,7 @@ struct BudgetEditView: View {
             ForEach(expenseCategories) { category in
                 let alreadyTaken = existingByCategory[category.id] != nil && editing?.categoryId != category.id
                 CategoryButton(
-                    label: category.name,
+                    label: category.displayName(locale: locale),
                     icon: category.sfSymbol,
                     colorHex: category.color,
                     isSelected: selectedCategoryId == category.id,
@@ -113,7 +115,7 @@ struct BudgetEditView: View {
             VStack(spacing: 0) {
                 Picker("重置日", selection: $resetDay) {
                     ForEach(1...31, id: \.self) { day in
-                        Text("\(day) 日").tag(day)
+                        Text(locale.countinUsesEnglish ? "Day \(day)" : "\(day) 日").tag(day)
                     }
                 }
                 .padding(.horizontal, DesignTokens.Spacing.md)
@@ -144,14 +146,16 @@ struct BudgetEditView: View {
         f.minimumIntegerDigits = 2
         let hh = f.string(from: NSNumber(value: comps.hour ?? 0)) ?? "00"
         let mm = f.string(from: NSNumber(value: comps.minute ?? 0)) ?? "00"
-        return "每月 \(resetDay) 日 \(hh):\(mm) 重置"
+        return locale.countinUsesEnglish
+            ? "Resets monthly on day \(resetDay) at \(hh):\(mm)"
+            : "每月 \(resetDay) 日 \(hh):\(mm) 重置"
     }
 
     private var saveBar: some View {
         Button {
             Task { await save() }
         } label: {
-            Text(isEditing ? "更新" : "儲存")
+            Text(LocalizedStringKey(isEditing ? "更新" : "儲存"))
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
@@ -253,7 +257,7 @@ private struct CategoryButton: View {
                 Image(systemName: icon)
                     .font(.title3)
                     .foregroundStyle(Color(hex: colorHex))
-                Text(label)
+                Text(LocalizedStringKey(label))
                     .font(.caption.weight(.medium))
                     .lineLimit(1)
             }

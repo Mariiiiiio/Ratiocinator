@@ -13,6 +13,7 @@ struct SyncQueueItem: Codable, FetchableRecord, PersistableRecord, Identifiable,
         case card
         case budget
         case subscription
+        case fixedIncome
     }
 
     enum Operation: String, Codable, Sendable {

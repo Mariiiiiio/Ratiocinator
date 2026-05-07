@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SubscriptionListView: View {
+    @Environment(\.locale) private var locale
+
     @State private var vm = SubscriptionListViewModel()
     @State private var showAdd = false
     @State private var editTarget: Subscription?
@@ -69,7 +71,7 @@ struct SubscriptionListView: View {
                 Text(vm.monthlyTotal.twdString)
                     .font(DesignTokens.Typography.amountHero(size: 32))
                     .foregroundStyle(DesignTokens.Color.expense)
-                Text("\(vm.activeOnly.count) 個使用中的訂閱")
+                Text(CountinL10n.itemCount(vm.activeOnly.count, singular: "active subscription", plural: "active subscriptions", zhUnit: "個使用中的訂閱", locale: locale))
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textTertiary)
             }
@@ -98,6 +100,8 @@ struct SubscriptionListView: View {
 }
 
 private struct SubscriptionRowView: View {
+    @Environment(\.locale) private var locale
+
     let active: SubscriptionService.ActiveSubscription
 
     private var sub: Subscription { active.subscription }
@@ -126,7 +130,7 @@ private struct SubscriptionRowView: View {
                             .foregroundStyle(DesignTokens.Color.warning)
                     }
                     if sub.status != .active {
-                        Text(sub.status.displayName)
+                        Text(sub.status.displayName(locale: locale))
                             .font(.caption2)
                             .foregroundStyle(DesignTokens.Color.textTertiary)
                     }
@@ -142,10 +146,10 @@ private struct SubscriptionRowView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(sub.amount.twdString)
+                Text(sub.amount.twdString(locale: locale))
                     .font(DesignTokens.Typography.amountInline())
                     .foregroundColor(DesignTokens.Color.expense)
-                Text(sub.cycle.displayName)
+                Text(sub.cycle.displayName(locale: locale))
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
@@ -169,7 +173,13 @@ private struct SubscriptionRowView: View {
             let trialDays = cal.dateComponents([.day],
                                                 from: cal.startOfDay(for: Date()),
                                                 to: cal.startOfDay(for: trialEnd)).day ?? 0
-            return "試用結束剩 \(trialDays) 天"
+            return locale.countinUsesEnglish ? "Trial ends in \(trialDays) days" : "試用結束剩 \(trialDays) 天"
+        }
+        if locale.countinUsesEnglish {
+            if days == 0 { return "Bills today" }
+            if days == 1 { return "Bills tomorrow" }
+            if days < 0 { return "Billed, pending refresh" }
+            return "Bills in \(days) days"
         }
         if days == 0 { return "今天扣款" }
         if days == 1 { return "明天扣款" }

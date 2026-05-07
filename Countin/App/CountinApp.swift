@@ -3,8 +3,13 @@ import SwiftUI
 @main
 struct CountinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(AppLanguage.storageKey) private var languageRawValue = AppLanguage.system.rawValue
     @State private var appState = AppState()
     @State private var auth = AuthCoordinator.shared
+
+    private var appLanguage: AppLanguage {
+        AppLanguage(rawValue: languageRawValue) ?? .system
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +24,7 @@ struct CountinApp: App {
                 }
             }
             .environment(appState)
+            .applyLocale(appLanguage.locale)
             .task {
                 do {
                     try await AppStartupService.shared.bootstrap()
@@ -32,6 +38,17 @@ struct CountinApp: App {
                     await CloudKitSyncEngine.shared.bootstrap()
                 }
             }
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func applyLocale(_ locale: Locale?) -> some View {
+        if let locale {
+            environment(\.locale, locale)
+        } else {
+            self
         }
     }
 }

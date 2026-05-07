@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct TransactionListView: View {
+    @Environment(\.locale) private var locale
+
     @State private var vm = TransactionListViewModel()
     @State private var pendingDelete: DBTransaction?
     @State private var duplicateSeed: DBTransaction?
@@ -26,7 +28,9 @@ struct TransactionListView: View {
 
             if let pending = pendingDelete {
                 UndoToast(
-                    message: "已刪除「\(pending.merchantName ?? pending.type.displayName)」",
+                    message: locale.countinUsesEnglish
+                        ? "Deleted \"\(pending.merchantName ?? pending.type.displayName(locale: locale))\""
+                        : "已刪除「\(pending.merchantName ?? pending.type.displayName(locale: locale))」",
                     onUndo: {
                         vm.restore(pending)
                         pendingDelete = nil
@@ -69,7 +73,7 @@ struct TransactionListView: View {
                         vm.filterMonth = filter
                     } label: {
                         HStack {
-                            Text(filter.displayName)
+                            Text(filter.displayName(locale: locale))
                             if vm.filterMonth == filter {
                                 Image(systemName: "checkmark")
                             }
@@ -92,7 +96,7 @@ struct TransactionListView: View {
                     Button {
                         vm.filterCategoryId = category.id
                     } label: {
-                        Label(category.name, systemImage: category.sfSymbol)
+                        Label(category.displayName(locale: locale), systemImage: category.sfSymbol)
                     }
                 }
             }
@@ -118,7 +122,7 @@ struct TransactionListView: View {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.caption)
                 .foregroundStyle(DesignTokens.Color.accent)
-            Text(vm.filterDescription)
+            Text(filterDescription)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(DesignTokens.Color.textPrimary)
             Spacer()
@@ -145,9 +149,9 @@ struct TransactionListView: View {
             )
         } else {
             List {
-                ForEach(vm.groupedTransactions.keys.sorted().reversed(), id: \.self) { dateKey in
-                    Section(header: Text(dateKey).font(.subheadline)) {
-                        ForEach(vm.groupedTransactions[dateKey] ?? []) { tx in
+                ForEach(groupedDates, id: \.self) { date in
+                    Section(header: Text(date.monthDayString(locale: locale)).font(.subheadline)) {
+                        ForEach(groupedTransactions[date] ?? []) { tx in
                             Button {
                                 editTarget = tx
                             } label: {
@@ -191,11 +195,34 @@ struct TransactionListView: View {
             .listStyle(.insetGrouped)
         }
     }
+
+    private var groupedTransactions: [Date: [DBTransaction]] {
+        Dictionary(grouping: vm.transactions) { tx in
+            Calendar.current.startOfDay(for: tx.transactionDate)
+        }
+    }
+
+    private var groupedDates: [Date] {
+        groupedTransactions.keys.sorted(by: >)
+    }
+
+    private var filterDescription: String {
+        var parts: [String] = []
+        if let id = vm.filterCategoryId, let cat = vm.categories.first(where: { $0.id == id }) {
+            parts.append(cat.displayName(locale: locale))
+        }
+        if vm.filterMonth != .current {
+            parts.append(vm.filterMonth.displayName(locale: locale))
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 // MARK: - Transaction Row
 
 struct TransactionRowView: View {
+    @Environment(\.locale) private var locale
+
     let transaction: DBTransaction
     let category: Category?
     let showsDate: Bool
@@ -249,7 +276,7 @@ struct TransactionRowView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(transaction.displayAmount)
+                Text(transaction.displayAmount(locale: locale))
                     .font(DesignTokens.Typography.amountInline())
                     .foregroundColor(amountColor)
                 if showsTime {
@@ -269,9 +296,9 @@ struct TransactionRowView: View {
     /// This makes rows distinguishable when many entries share the same type but
     /// different categories (e.g. "餐飲" vs "購物" vs "消費").
     private var rowTitle: String {
-        if let m = transaction.merchantName, !m.isEmpty { return m }
-        if let cat = category { return cat.name }
-        return transaction.type.displayName
+        if let m = transaction.merchantName, !m.isEmpty { return m.localizedCategoryName(locale: locale) }
+        if let cat = category { return cat.displayName(locale: locale) }
+        return transaction.type.displayName(locale: locale)
     }
 
     private var rowSubtitle: String? {
@@ -282,10 +309,10 @@ struct TransactionRowView: View {
         // Only show category as subtitle when we used merchant for the title;
         // otherwise the title already is the category.
         if let m = transaction.merchantName, !m.isEmpty, let cat = category {
-            parts.append(cat.name)
+            parts.append(cat.displayName(locale: locale))
         }
         if let last4 = transaction.cardLast4 {
-            parts.append("末碼\(last4)")
+            parts.append(locale.countinUsesEnglish ? "ending \(last4)" : "末碼\(last4)")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -293,7 +320,7 @@ struct TransactionRowView: View {
     private var dateString: String {
         let f = DateFormatter()
         f.dateFormat = "M/d (E)"
-        f.locale = Locale(identifier: "zh_Hant_TW")
+        f.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_Hant_TW")
         return f.string(from: transaction.transactionDate)
     }
 

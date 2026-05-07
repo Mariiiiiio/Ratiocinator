@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct TransactionDetailView: View {
+    @Environment(\.locale) private var locale
+
     let transaction: DBTransaction
     @State private var editTarget: DBTransaction?
 
@@ -10,12 +12,12 @@ struct TransactionDetailView: View {
                 HStack {
                     Spacer()
                     VStack(spacing: 8) {
-                        Text(transaction.displayAmount)
+                        Text(transaction.displayAmount(locale: locale))
                             .font(.system(size: 36, weight: .bold, design: .rounded))
                             .foregroundColor(transaction.direction == .debit
                                 ? AppConstants.Colors.expense
                                 : AppConstants.Colors.income)
-                        Text(transaction.type.displayName)
+                        Text(transaction.type.displayName(locale: locale))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -26,10 +28,10 @@ struct TransactionDetailView: View {
             }
 
             Section("交易資訊") {
-                DetailRow(label: "商家名稱", value: transaction.merchantName ?? "—")
-                DetailRow(label: "交易日期", value: transaction.transactionDate.shortDateString)
+                DetailRow(label: "商家名稱", value: transaction.merchantName?.localizedCategoryName(locale: locale) ?? "—")
+                DetailRow(label: "交易日期", value: transaction.transactionDate.shortDateString(locale: locale))
                 DetailRow(label: "幣別", value: transaction.currency)
-                DetailRow(label: "交易類型", value: transaction.type.displayName)
+                DetailRow(label: "交易類型", value: transaction.type.displayName(locale: locale))
                 if let last4 = transaction.cardLast4 {
                     DetailRow(label: "卡號末四碼", value: last4)
                 }
@@ -41,7 +43,9 @@ struct TransactionDetailView: View {
             Section("狀態") {
                 DetailRow(
                     label: "確認狀態",
-                    value: transaction.isConfirmed ? "已確認" : "待確認",
+                    value: transaction.isConfirmed
+                        ? (locale.countinUsesEnglish ? "Confirmed" : "已確認")
+                        : (locale.countinUsesEnglish ? "Pending" : "待確認"),
                     valueColor: transaction.isConfirmed ? .green : .orange
                 )
                 if let score = transaction.confidenceScore {
@@ -88,7 +92,7 @@ private struct DetailRow: View {
 
     var body: some View {
         HStack {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .foregroundColor(.secondary)
             Spacer()
             Text(value)

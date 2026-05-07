@@ -19,6 +19,8 @@ struct RepeatLastTransactionIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        try DatabaseManager.shared.setup()
+
         let repo = TransactionRepository()
         let recents = try await repo.findConfirmed(limit: 1, offset: 0)
         guard let last = recents.first else {

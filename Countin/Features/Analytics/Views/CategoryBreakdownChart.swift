@@ -4,6 +4,8 @@ import SwiftUI
 /// Donut chart showing share-of-spending by category for the selected range.
 /// Tap a slice to surface its name + amount in the centre overlay.
 struct CategoryBreakdownChart: View {
+    @Environment(\.locale) private var locale
+
     let breakdown: [AnalyticsService.CategoryTotal]
 
     @State private var selectedAngle: Double?
@@ -22,7 +24,7 @@ struct CategoryBreakdownChart: View {
                 Text("分類佔比")
                     .font(.headline)
                 Spacer()
-                Text("\(breakdown.count) 類")
+                Text(CountinL10n.itemCount(breakdown.count, singular: "category", plural: "categories", zhUnit: "類", locale: locale))
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
             }
@@ -62,16 +64,16 @@ struct CategoryBreakdownChart: View {
         .overlay {
             VStack(spacing: 2) {
                 if let s = selectedSlice {
-                    Text(s.name)
+                    Text(s.name.localizedCategoryName(locale: locale))
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textSecondary)
-                    Text(s.total.twdString)
+                    Text(s.total.twdString(locale: locale))
                         .font(DesignTokens.Typography.amountInline(size: 18))
                 } else {
                     Text("總計")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textSecondary)
-                    Text(total.twdString)
+                    Text(total.twdString(locale: locale))
                         .font(DesignTokens.Typography.amountInline(size: 18))
                 }
             }
@@ -85,7 +87,7 @@ struct CategoryBreakdownChart: View {
                     Circle()
                         .fill(Color(hex: slice.colorHex ?? "#AAAAAA"))
                         .frame(width: 10, height: 10)
-                    Text(slice.name)
+                    Text(slice.name.localizedCategoryName(locale: locale))
                         .font(.subheadline)
                     Spacer()
                     if total > 0 {
@@ -93,13 +95,15 @@ struct CategoryBreakdownChart: View {
                             .font(.caption)
                             .foregroundStyle(DesignTokens.Color.textSecondary)
                     }
-                    Text(slice.total.twdString)
+                    Text(slice.total.twdString(locale: locale))
                         .font(DesignTokens.Typography.amountInline(size: 14))
                         .foregroundStyle(DesignTokens.Color.textPrimary)
                 }
             }
             if breakdown.count > 5 {
-                Text("+ \(breakdown.count - 5) 個其他分類")
+                Text(locale.countinUsesEnglish
+                     ? "+ \(breakdown.count - 5) more categories"
+                     : "+ \(breakdown.count - 5) 個其他分類")
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)

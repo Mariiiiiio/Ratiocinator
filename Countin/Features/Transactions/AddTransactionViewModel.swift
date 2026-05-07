@@ -48,6 +48,13 @@ final class AddTransactionViewModel {
         amount > 0 && selectedCategoryId != nil && !isSaving
     }
 
+    var sourceSuggestions: [MerchantSuggestion] {
+        if transactionType == .income {
+            return incomeSourceSuggestions
+        }
+        return merchantSuggestions.isEmpty ? recentMerchants : merchantSuggestions
+    }
+
     var isEditing: Bool {
         if case .edit = mode { return true }
         return false
@@ -56,14 +63,14 @@ final class AddTransactionViewModel {
     // MARK: - Lifecycle
 
     /// Configure for add or edit mode. Loads category list either way.
-    func bootstrap(mode: Mode = .add) async {
+    func bootstrap(mode: Mode = .add, initialType: TransactionType = .expense) async {
         self.mode = mode
         if case .edit(let tx) = mode {
             amount             = tx.amount
             transactionType    = tx.type
             selectedCategoryId = tx.categoryId
             merchantName       = tx.merchantName ?? ""
-            items              = tx.items ?? ""
+            items              = tx.type == .income ? "" : (tx.items ?? "")
             date               = tx.transactionDate
             note               = tx.description ?? ""
         } else {
@@ -71,6 +78,7 @@ final class AddTransactionViewModel {
             // init-time Date() can be stale if the sheet is re-presented later
             // in the app session.
             date = Date()
+            transactionType = initialType
         }
         await loadCategories()
         if selectedCategoryId == nil {
@@ -102,6 +110,8 @@ final class AddTransactionViewModel {
         transactionType = type
         // Reset category to first one matching the new type
         selectedCategoryId = visibleCategories.first?.id
+        items = ""
+        merchantSuggestions = []
     }
 
     // MARK: - Merchant autocomplete
@@ -119,6 +129,17 @@ final class AddTransactionViewModel {
         merchantSuggestions = []
     }
 
+    private var incomeSourceSuggestions: [MerchantSuggestion] {
+        [
+            MerchantSuggestion(name: "薪資", lastUsed: Date.distantPast, frequency: 1),
+            MerchantSuggestion(name: "接案收入", lastUsed: Date.distantPast, frequency: 1),
+            MerchantSuggestion(name: "投資收益", lastUsed: Date.distantPast, frequency: 1),
+            MerchantSuggestion(name: "配息", lastUsed: Date.distantPast, frequency: 1),
+            MerchantSuggestion(name: "退款", lastUsed: Date.distantPast, frequency: 1),
+            MerchantSuggestion(name: "家人轉帳", lastUsed: Date.distantPast, frequency: 1)
+        ]
+    }
+
     // MARK: - Save
 
     /// Persists the transaction and returns the saved row. Caller is responsible
@@ -129,7 +150,9 @@ final class AddTransactionViewModel {
         defer { isSaving = false }
 
         let trimmedMerchant = merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedItems = items.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedItems = transactionType == .income
+            ? ""
+            : items.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let direction: TransactionDirection = (transactionType == .income || transactionType == .refund)

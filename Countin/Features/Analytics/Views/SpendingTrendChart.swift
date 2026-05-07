@@ -4,17 +4,19 @@ import SwiftUI
 /// Daily-spending bar chart for the selected range. Uses Swift Charts BarMark.
 /// Empty days are not back-filled — the chart simply skips them.
 struct SpendingTrendChart: View {
+    @Environment(\.locale) private var locale
+
     let daily: [AnalyticsService.DailyTotal]
     let timeRangeName: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             HStack {
-                Text("\(timeRangeName)趨勢")
+                Text(locale.countinUsesEnglish ? "\(timeRangeName) Trend" : "\(timeRangeName)趨勢")
                     .font(.headline)
                 Spacer()
                 if !daily.isEmpty {
-                    Text("\(daily.count) 天有支出")
+                    Text(locale.countinUsesEnglish ? "\(daily.count) spending days" : "\(daily.count) 天有支出")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textSecondary)
                 }
@@ -28,8 +30,8 @@ struct SpendingTrendChart: View {
             } else {
                 Chart(daily) { entry in
                     BarMark(
-                        x: .value("日期", entry.day, unit: .day),
-                        y: .value("金額", entry.total)
+                        x: .value("Date", entry.day, unit: .day),
+                        y: .value("Amount", entry.total)
                     )
                     .foregroundStyle(DesignTokens.Color.expense.gradient)
                     .cornerRadius(3)
