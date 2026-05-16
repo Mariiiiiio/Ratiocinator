@@ -1,5 +1,6 @@
 import SwiftUI
 
+
 @main
 struct CountinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -33,10 +34,8 @@ struct CountinApp: App {
                 }
                 await auth.bootstrap()
             }
-            .task(id: auth.session) {
-                if case .signedIn = auth.session {
-                    await CloudKitSyncEngine.shared.bootstrap()
-                }
+            .onOpenURL { url in
+                FirebaseAuthService.shared.handleGoogleURL(url)
             }
         }
     }

@@ -20,6 +20,12 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: "6.29.3"
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: "11.0.0"
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "7.1.0"
 
 targets:
   Countin:
@@ -45,32 +51,37 @@ targets:
         UILaunchScreen:
           UIColorName: ""
           UIImageName: ""
-        UIBackgroundModes:
-          - remote-notification
-        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫，並同步至您個人的 iCloud Private Database。
-        NSRemoteNotificationsUsageDescription: 用於跨裝置同步記帳資料的靜默推播。
+        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫。
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.687566605539-qrvqhc4kq4i5uju2urgvgj58flebvo9b
     entitlements:
       path: Countin/App/Countin.entitlements
       properties:
-        com.apple.security.application-groups: []
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.countin.app
-        com.apple.developer.applesignin:
-          - Default
-        com.apple.developer.icloud-services:
-          - CloudKit
-        com.apple.developer.icloud-container-identifiers:
-          - iCloud.com.countin.app
-        aps-environment: development
     dependencies:
       - package: GRDB
         product: GRDB
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: GoogleSignIn
+        product: GoogleSignInSwift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.countin.app
         INFOPLIST_FILE: Countin/App/Info.plist
         CODE_SIGN_ENTITLEMENTS: Countin/App/Countin.entitlements
-        DEVELOPMENT_TEAM: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # DEVELOPMENT_TEAM left blank intentionally — set it via Xcode's
+        # "Signing & Capabilities" GUI (Automatically manage signing) so the
+        # team isn't checked into version control.
 
   CountinTests:
     type: bundle.unit-test

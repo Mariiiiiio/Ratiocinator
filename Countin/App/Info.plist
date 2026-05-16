@@ -18,18 +18,21 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.687566605539-qrvqhc4kq4i5uju2urgvgj58flebvo9b</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPrivacyUsageDescription</key>
-	<string>Countin 將您的記帳資料儲存在本機資料庫，並同步至您個人的 iCloud Private Database。</string>
-	<key>NSRemoteNotificationsUsageDescription</key>
-	<string>用於跨裝置同步記帳資料的靜默推播。</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
+	<string>Countin 將您的記帳資料儲存在本機資料庫。</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

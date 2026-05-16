@@ -1,26 +1,21 @@
 import Foundation
 
-/// Identity of the currently signed-in user, derived from Sign in with Apple.
+/// Identity of the currently signed-in user, backed by Firebase Auth.
 ///
-/// Apple's `userIdentifier` is stable per-Apple-ID-per-developer-team and survives
-/// app reinstalls — using it as the canonical user key is safe.
-///
-/// Name and email are only provided on the *first* successful sign-in; subsequent
-/// sign-ins return the userIdentifier alone. We persist the first-issue values in
-/// Keychain so the AccountView always has something to display.
+/// `uid` is Firebase's stable per-project user identifier — safe to use as the
+/// canonical local key. Email/displayName depend on which provider the user
+/// linked (email/password, Google, or none for anonymous).
 struct UserSession: Sendable, Equatable {
-    /// Apple user identifier (e.g. "001234.abc...xyz.0123"). Stable across reinstalls.
-    let id: String
-    /// Optional full name from Sign in with Apple. Only present on first sign-in.
-    let name: String?
-    /// Optional email from Sign in with Apple. May be a relay address.
+    let uid: String
+    let displayName: String?
     let email: String?
-    /// When the local sign-in occurred.
+    let isAnonymous: Bool
     let signedInAt: Date
 
-    var displayName: String {
-        if let name, !name.isEmpty { return name }
+    /// Best-effort label for showing in the UI.
+    var displayLabel: String {
+        if let displayName, !displayName.isEmpty { return displayName }
         if let email, !email.isEmpty { return email }
-        return "Apple ID 使用者"
+        return isAnonymous ? "訪客" : "Countin 使用者"
     }
 }

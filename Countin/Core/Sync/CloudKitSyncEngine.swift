@@ -22,10 +22,22 @@ final class CloudKitSyncEngine {
     static let containerID = "iCloud.com.countin.app"
     static let zoneName = "CountinZone"
 
-    private let container: CKContainer
-    private let database: CKDatabase
+    /// Master flag for CloudKit sync. CloudKit requires the iCloud entitlement,
+    /// which in turn requires a paid Apple Developer Program membership.
+    ///
+    /// • **Personal-team builds (free Apple ID)**: leave this `false`. Calls
+    ///   to `CKContainer(identifier:)` assert and crash without the entitlement.
+    /// • **Paid-team builds**: flip to `true` and ensure `project.yml`
+    ///   includes the iCloud / Push / Sign in with Apple entitlements.
+    ///
+    /// Keeping this as a static constant (vs. runtime-detected) avoids brittle
+    /// entitlement-introspection on iOS where SecTask APIs are unavailable.
+    static let isCloudKitAvailable: Bool = false
+
+    private let container: CKContainer?
+    private let database: CKDatabase?
     private let zoneID: CKRecordZone.ID
-    private let subscriptions: CloudKitSubscriptionManager
+    private let subscriptions: CloudKitSubscriptionManager?
     private let tokenStore = SyncTokenStore.shared
     private let queue = SyncQueue()
     private let publisher = SyncStatusPublisher.shared
@@ -33,12 +45,23 @@ final class CloudKitSyncEngine {
     private let zoneCreatedKey = "com.countin.sync.zoneCreated"
     private var autoDrainTask: Task<Void, Never>?
 
+    /// Convenience instance accessor for the flag.
+    var isCloudKitAvailable: Bool { Self.isCloudKitAvailable }
+
     private init() {
-        let container = CKContainer(identifier: Self.containerID)
-        self.container = container
-        self.database = container.privateCloudDatabase
         self.zoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
-        self.subscriptions = CloudKitSubscriptionManager(database: database)
+
+        if Self.isCloudKitAvailable {
+            let container = CKContainer(identifier: Self.containerID)
+            self.container = container
+            self.database = container.privateCloudDatabase
+            self.subscriptions = CloudKitSubscriptionManager(database: container.privateCloudDatabase)
+        } else {
+            self.container = nil
+            self.database = nil
+            self.subscriptions = nil
+            AppLogger.app.info("CloudKit disabled — sync engine running in local-only mode")
+        }
     }
 
     // MARK: - Bootstrap
@@ -46,6 +69,10 @@ final class CloudKitSyncEngine {
     /// First-time setup after sign-in: ensure the custom zone exists, register
     /// silent-push subscription, perform an initial pull. Idempotent.
     func bootstrap() async {
+        guard isCloudKitAvailable, let subscriptions else {
+            publisher.completeSync()
+            return
+        }
         publisher.beginSync()
         do {
             try await ensureZone()
@@ -90,6 +117,7 @@ final class CloudKitSyncEngine {
 
     /// Drain the queue. Best-effort: failures get retried on next sync trigger.
     func drainQueue() async throws {
+        guard isCloudKitAvailable else { return }
         let items = try await queue.pending(limit: 200)
         guard !items.isEmpty else { return }
 
@@ -129,6 +157,7 @@ final class CloudKitSyncEngine {
     }
 
     private func scheduleAutoDrain() {
+        guard isCloudKitAvailable else { return }
         autoDrainTask?.cancel()
         autoDrainTask = Task { [weak self] in
             do {
@@ -153,6 +182,7 @@ final class CloudKitSyncEngine {
     // MARK: - Pull
 
     func pull() async throws {
+        guard isCloudKitAvailable, let database else { return }
         let token = tokenStore.token(forZone: zoneID)
         let config = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
         config.previousServerChangeToken = token
@@ -185,7 +215,7 @@ final class CloudKitSyncEngine {
                 case .failure(let error): continuation.resume(throwing: error)
                 }
             }
-            self.database.add(op)
+            database.add(op)
         }
 
         try await applyRemoteChanges(changedRecords: changedRecords, deletedIDs: deletedRecordIDs)
@@ -197,6 +227,7 @@ final class CloudKitSyncEngine {
     // MARK: - Silent push handler
 
     func handleSilentPush(_ userInfo: [AnyHashable: Any]) async {
+        guard isCloudKitAvailable else { return }
         do {
             try await pull()
             try await drainQueue()
@@ -206,6 +237,10 @@ final class CloudKitSyncEngine {
     }
 
     func iCloudAccountStatusText() async -> String {
+        let english = AppLanguage.currentLocale.countinUsesEnglish
+        guard isCloudKitAvailable, let container else {
+            return english ? "iCloud Sync Disabled (local-only build)" : "iCloud 同步未啟用（僅本機儲存）"
+        }
         let result: Result<CKAccountStatus, Error> = await withCheckedContinuation {
             (continuation: CheckedContinuation<Result<CKAccountStatus, Error>, Never>) in
             container.accountStatus { status, error in
@@ -219,7 +254,6 @@ final class CloudKitSyncEngine {
 
         do {
             let status = try result.get()
-            let english = AppLanguage.currentLocale.countinUsesEnglish
             switch status {
             case .available:
                 return english ? "iCloud Available" : "iCloud 可用"
@@ -247,12 +281,15 @@ final class CloudKitSyncEngine {
     /// Does NOT delete CloudKit data — that's a separate explicit "delete account" flow.
     func resetLocalSyncState() async {
         tokenStore.reset()
-        try? await subscriptions.unregister()
+        if let subscriptions {
+            try? await subscriptions.unregister()
+        }
     }
 
     // MARK: - Private
 
     private func ensureZone() async throws {
+        guard isCloudKitAvailable, let database else { return }
         if UserDefaults.standard.bool(forKey: zoneCreatedKey) { return }
 
         let zone = CKRecordZone(zoneID: zoneID)
@@ -267,7 +304,7 @@ final class CloudKitSyncEngine {
                     continuation.resume(throwing: error)
                 }
             }
-            self.database.add(op)
+            database.add(op)
         }
     }
 
@@ -327,6 +364,7 @@ final class CloudKitSyncEngine {
     }
 
     private func modifyRecords(save: [CKRecord], delete: [CKRecord.ID]) async throws {
+        guard isCloudKitAvailable, let database else { return }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let op = CKModifyRecordsOperation(recordsToSave: save, recordIDsToDelete: delete)
             op.savePolicy = .changedKeys  // last-write-wins on conflict
@@ -336,7 +374,7 @@ final class CloudKitSyncEngine {
                 case .failure(let error): continuation.resume(throwing: error)
                 }
             }
-            self.database.add(op)
+            database.add(op)
         }
     }
 
