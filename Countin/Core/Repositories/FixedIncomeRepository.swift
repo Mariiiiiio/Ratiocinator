@@ -35,7 +35,7 @@ final class FixedIncomeRepository: Repository, @unchecked Sendable {
             table: "fixedIncomes"
         )
         await FixedIncomeService.shared.processPostings()
-        NotificationCenter.default.post(name: .countinFixedIncomesChanged, object: model.id)
+        await Self.postChanged(object: model.id)
         return model
     }
 
@@ -52,7 +52,7 @@ final class FixedIncomeRepository: Repository, @unchecked Sendable {
             table: "fixedIncomes"
         )
         await FixedIncomeService.shared.processPostings()
-        NotificationCenter.default.post(name: .countinFixedIncomesChanged, object: snapshot.id)
+        await Self.postChanged(object: snapshot.id)
         return snapshot
     }
 
@@ -73,7 +73,7 @@ final class FixedIncomeRepository: Repository, @unchecked Sendable {
             rowId: id,
             table: "fixedIncomes"
         )
-        NotificationCenter.default.post(name: .countinFixedIncomesChanged, object: id)
+        await Self.postChanged(object: id)
     }
 
     func delete(_ id: String) async throws {
@@ -81,6 +81,11 @@ final class FixedIncomeRepository: Repository, @unchecked Sendable {
             _ = try FixedIncome.deleteOne(db, key: id)
         }
         await CloudKitSyncEngine.shared.enqueueDelete(recordType: .fixedIncome, rowId: id)
-        NotificationCenter.default.post(name: .countinFixedIncomesChanged, object: id)
+        await Self.postChanged(object: id)
+    }
+
+    @MainActor
+    private static func postChanged(object: String) {
+        NotificationCenter.default.post(name: .countinFixedIncomesChanged, object: object)
     }
 }

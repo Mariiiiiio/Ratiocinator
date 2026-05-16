@@ -22,7 +22,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             table: "transactions"
         )
         await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
-        NotificationCenter.default.post(name: .countinTransactionsChanged, object: model.id)
+        Self.postTransactionsChanged(object: model.id)
         return model
     }
 
@@ -36,7 +36,7 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             table: "transactions"
         )
         await BudgetNotificationService.shared.checkBudgetsAfterTransaction(categoryId: model.categoryId)
-        NotificationCenter.default.post(name: .countinTransactionsChanged, object: model.id)
+        Self.postTransactionsChanged(object: model.id)
         return model
     }
 
@@ -48,7 +48,21 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             recordType: .transaction,
             rowId: id
         )
-        NotificationCenter.default.post(name: .countinTransactionsChanged, object: id)
+        Self.postTransactionsChanged(object: id)
+    }
+
+    /// SwiftUI views observe `.countinTransactionsChanged` via `.onReceive`; if we
+    /// post from the background pool, their state updates fire off-main and
+    /// SwiftUI warns. Always deliver the notification from the main queue.
+    private static func postTransactionsChanged(object: String) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async {
+                postTransactionsChanged(object: object)
+            }
+            return
+        }
+
+        NotificationCenter.default.post(name: .countinTransactionsChanged, object: object)
     }
 
     // MARK: - Filtered query (TransactionListView)

@@ -42,7 +42,7 @@ final class SubscriptionRepository: Repository, @unchecked Sendable {
         // the next reminder.
         await SubscriptionService.shared.processBillings()
         await SubscriptionNotificationService.shared.reschedule()
-        NotificationCenter.default.post(name: .countinSubscriptionsChanged, object: model.id)
+        await Self.postChanged(object: model.id)
         return model
     }
 
@@ -59,7 +59,7 @@ final class SubscriptionRepository: Repository, @unchecked Sendable {
             table: "subscriptions"
         )
         await SubscriptionNotificationService.shared.reschedule()
-        NotificationCenter.default.post(name: .countinSubscriptionsChanged, object: snapshot.id)
+        await Self.postChanged(object: snapshot.id)
         return snapshot
     }
 
@@ -72,6 +72,11 @@ final class SubscriptionRepository: Repository, @unchecked Sendable {
             rowId: id
         )
         await SubscriptionNotificationService.shared.reschedule()
-        NotificationCenter.default.post(name: .countinSubscriptionsChanged, object: id)
+        await Self.postChanged(object: id)
+    }
+
+    @MainActor
+    private static func postChanged(object: String) {
+        NotificationCenter.default.post(name: .countinSubscriptionsChanged, object: object)
     }
 }

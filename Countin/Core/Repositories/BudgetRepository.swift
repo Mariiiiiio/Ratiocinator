@@ -39,7 +39,7 @@ final class BudgetRepository: Repository, @unchecked Sendable {
             rowId: model.id,
             table: "budgets"
         )
-        NotificationCenter.default.post(name: .countinBudgetsChanged, object: model.id)
+        await Self.postChanged(object: model.id)
         return model
     }
 
@@ -55,7 +55,7 @@ final class BudgetRepository: Repository, @unchecked Sendable {
             rowId: snapshot.id,
             table: "budgets"
         )
-        NotificationCenter.default.post(name: .countinBudgetsChanged, object: snapshot.id)
+        await Self.postChanged(object: snapshot.id)
         return snapshot
     }
 
@@ -64,6 +64,11 @@ final class BudgetRepository: Repository, @unchecked Sendable {
             _ = try Budget.deleteOne(db, key: id)
         }
         await CloudKitSyncEngine.shared.enqueueDelete(recordType: .budget, rowId: id)
-        NotificationCenter.default.post(name: .countinBudgetsChanged, object: id)
+        await Self.postChanged(object: id)
+    }
+
+    @MainActor
+    private static func postChanged(object: String) {
+        NotificationCenter.default.post(name: .countinBudgetsChanged, object: object)
     }
 }

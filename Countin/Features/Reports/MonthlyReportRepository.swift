@@ -48,7 +48,12 @@ final class MonthlyReportRepository: @unchecked Sendable {
             try stored.save(db)
             return stored
         }
-        NotificationCenter.default.post(name: .countinMonthlyReportsChanged, object: stored.id)
+        await Self.postChanged(object: stored.id)
         return stored
+    }
+
+    @MainActor
+    private static func postChanged(object: String) {
+        NotificationCenter.default.post(name: .countinMonthlyReportsChanged, object: object)
     }
 }
