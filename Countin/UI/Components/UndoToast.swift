@@ -23,7 +23,7 @@ struct UndoToast: View {
     @State private var task: Task<Void, Never>?
 
     init(message: String,
-         duration: TimeInterval = 3,
+         duration: TimeInterval = 1.5,
          onUndo: @escaping () -> Void,
          onCommit: @escaping () -> Void) {
         self.message = message

@@ -26,6 +26,17 @@ struct CountinShortcuts: AppShortcutsProvider {
         )
 
         AppShortcut(
+            intent: QuickLogPickCategoryIntent(),
+            phrases: [
+                "在 \(.applicationName) 記一筆並選類別",
+                "\(.applicationName) 選類別記帳",
+                "Quick log with category in \(.applicationName)",
+            ],
+            shortTitle: "快速記帳（選類別）",
+            systemImageName: "tag.circle.fill"
+        )
+
+        AppShortcut(
             intent: AddTransactionIntent(),
             phrases: [
                 "在 \(.applicationName) 記一筆",
