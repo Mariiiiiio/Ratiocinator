@@ -192,14 +192,20 @@ final class TransactionRepository: Repository, @unchecked Sendable {
                       COALESCE(SUM(CASE
                         WHEN type IN ('expense','creditCardCharge','fee') THEN amount
                         ELSE 0
-                      END), 0) as expenseTotal
+                      END), 0) as expenseTotal,
+                      COALESCE(SUM(CASE
+                        WHEN type = 'balanceAdjustment' AND direction = 'credit' THEN amount
+                        WHEN type = 'balanceAdjustment' AND direction = 'debit'  THEN -amount
+                        ELSE 0
+                      END), 0) as adjustmentNet
                     FROM transactions
                     WHERE isConfirmed = 1
                 """
             )
             let incomeTotal = rows.first?["incomeTotal"] as? Double ?? 0
             let expenseTotal = rows.first?["expenseTotal"] as? Double ?? 0
-            return incomeTotal - expenseTotal
+            let adjustmentNet = rows.first?["adjustmentNet"] as? Double ?? 0
+            return incomeTotal - expenseTotal + adjustmentNet
         }
     }
 

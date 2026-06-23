@@ -10,10 +10,17 @@ final class AccountRepository: Repository, @unchecked Sendable {
         self.db = db
     }
 
-    func findActive(userId: String) async throws -> [Account] {
+    // MARK: - Queries
+
+    func findAll() async throws -> [Account] {
+        try await db.read { db in
+            try Account.order(Column("sortOrder"), Column("bankName")).fetchAll(db)
+        }
+    }
+
+    func findActive() async throws -> [Account] {
         try await db.read { db in
             try Account
-                .filter(Column("userId") == userId)
                 .filter(Column("isActive") == true)
                 .order(Column("sortOrder"), Column("bankName"))
                 .fetchAll(db)
@@ -27,39 +34,50 @@ final class AccountRepository: Repository, @unchecked Sendable {
                 arguments: [newBalance, Date(), accountId]
             )
         }
+        await CloudKitSyncEngine.shared.enqueueUpsert(recordType: .account, rowId: accountId, table: "accounts")
+        await Self.postChanged(object: accountId)
     }
 
-    /// Calculate total liquid cash across all checking/cash/eWallet accounts
-    func totalCashBalance(userId: String) async throws -> Double {
+    /// Total assets = sum of all active account balances.
+    func totalAssets() async throws -> Double {
         try await db.read { db in
-            let rows = try Row.fetchAll(
-                db,
-                sql: """
-                    SELECT COALESCE(SUM(currentBalance), 0) as total
-                    FROM accounts
-                    WHERE userId = ?
-                      AND isActive = 1
-                      AND accountType IN ('checking', 'cash', 'eWallet')
-                """,
-                arguments: [userId]
-            )
-            return rows.first?["total"] ?? 0
+            try Double.fetchOne(db, sql: "SELECT COALESCE(SUM(currentBalance), 0) FROM accounts WHERE isActive = 1") ?? 0
         }
     }
 
-    /// Total assets = sum of all active account balances
-    func totalAssets(userId: String) async throws -> Double {
-        try await db.read { db in
-            let rows = try Row.fetchAll(
-                db,
-                sql: """
-                    SELECT COALESCE(SUM(currentBalance), 0) as total
-                    FROM accounts
-                    WHERE userId = ? AND isActive = 1
-                """,
-                arguments: [userId]
-            )
-            return rows.first?["total"] ?? 0
+    // MARK: - Sync hooks
+
+    func create(_ model: Account) async throws -> Account {
+        try await db.write { db in
+            try model.insert(db)
         }
+        await CloudKitSyncEngine.shared.enqueueUpsert(recordType: .account, rowId: model.id, table: "accounts")
+        await Self.postChanged(object: model.id)
+        return model
+    }
+
+    func update(_ model: Account) async throws -> Account {
+        var updated = model
+        updated.updatedAt = Date()
+        let snapshot = updated
+        try await db.write { db in
+            try snapshot.update(db)
+        }
+        await CloudKitSyncEngine.shared.enqueueUpsert(recordType: .account, rowId: snapshot.id, table: "accounts")
+        await Self.postChanged(object: snapshot.id)
+        return snapshot
+    }
+
+    func delete(_ id: String) async throws {
+        try await db.write { db in
+            _ = try Account.deleteOne(db, key: id)
+        }
+        await CloudKitSyncEngine.shared.enqueueDelete(recordType: .account, rowId: id)
+        await Self.postChanged(object: id)
+    }
+
+    @MainActor
+    private static func postChanged(object: String) {
+        NotificationCenter.default.post(name: .countinAccountsChanged, object: object)
     }
 }

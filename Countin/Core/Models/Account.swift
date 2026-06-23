@@ -37,6 +37,10 @@ enum AccountType: String, Codable, CaseIterable, Sendable {
 struct Account: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable {
     static let databaseTableName = "accounts"
 
+    /// Single-user device: every account belongs to one local owner.
+    /// // ponytail: 'local' constant; real identity only when multi-user/cloud matters
+    static let localUserId = "local"
+
     var id: String
     var userId: String
     var bankCode: String
@@ -55,8 +59,8 @@ struct Account: Codable, FetchableRecord, PersistableRecord, Identifiable, Senda
 
     init(
         id: String = UUID().uuidString,
-        userId: String,
-        bankCode: String,
+        userId: String = Account.localUserId,
+        bankCode: String = "",
         bankName: String,
         accountNumberMasked: String? = nil,
         accountType: AccountType,

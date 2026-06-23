@@ -345,8 +345,22 @@ final class CloudKitSyncEngine {
             guard let row else { return nil }
             let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "fixedIncomes", rowId: item.rowId)
             return row.toCKRecord(in: zoneID, existingRecordID: existingID)
-        case .account, .card:
-            // Account/Card mappers wired in Phase 3 once manual UI populates them.
+        case .loan:
+            let row: Loan? = try await dbManager.pool.read { db in
+                try Loan.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "loans", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .account:
+            let row: Account? = try await dbManager.pool.read { db in
+                try Account.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "accounts", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .card:
+            // Card mapper wired once manual UI populates cards.
             return nil
         }
     }
@@ -420,6 +434,12 @@ final class CloudKitSyncEngine {
                 case CKRecordType.fixedIncome:
                     let model = try FixedIncome.fromCKRecord(record)
                     try await upsert(model, table: "fixedIncomes", changeTag: record.recordChangeTag)
+                case CKRecordType.loan:
+                    let model = try Loan.fromCKRecord(record)
+                    try await upsert(model, table: "loans", changeTag: record.recordChangeTag)
+                case CKRecordType.account:
+                    let model = try Account.fromCKRecord(record)
+                    try await upsert(model, table: "accounts", changeTag: record.recordChangeTag)
                 default:
                     AppLogger.app.warning("Unknown CK record type: \(record.recordType)")
                 }
@@ -457,7 +477,7 @@ final class CloudKitSyncEngine {
 
     private func deleteIfExists(rowId: String) async throws {
         try await dbManager.pool.write { db in
-            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions", "fixedIncomes"] {
+            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions", "fixedIncomes", "loans"] {
                 try db.execute(
                     sql: "DELETE FROM \(table) WHERE id = ?",
                     arguments: [rowId]
@@ -475,6 +495,7 @@ final class CloudKitSyncEngine {
         case CKRecordType.budget:       return "budgets"
         case CKRecordType.subscription: return "subscriptions"
         case CKRecordType.fixedIncome:  return "fixedIncomes"
+        case CKRecordType.loan:         return "loans"
         default:                        return nil
         }
     }

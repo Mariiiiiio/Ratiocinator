@@ -2,11 +2,31 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(AppLanguage.storageKey) private var languageRawValue = AppLanguage.system.rawValue
+    @State private var showBalanceAdjustment = false
 
     var body: some View {
         NavigationStack {
             List {
                 AccountSection()
+
+                Section("工具") {
+                    NavigationLink {
+                        WalletListView()
+                    } label: {
+                        Label("我的錢包", systemImage: "wallet.bifold")
+                    }
+                    NavigationLink {
+                        LoanListView()
+                    } label: {
+                        Label("借還款", systemImage: "arrow.left.arrow.right.circle")
+                    }
+                    Button {
+                        showBalanceAdjustment = true
+                    } label: {
+                        Label("帳務校正", systemImage: "equal.circle")
+                    }
+                    .tint(DesignTokens.Color.textPrimary)
+                }
 
                 Section("介面語言") {
                     Picker("語言", selection: $languageRawValue) {
@@ -40,7 +60,11 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("設定")
+            .sheet(isPresented: $showBalanceAdjustment) {
+                BalanceAdjustmentView()
+            }
         }
     }
 }

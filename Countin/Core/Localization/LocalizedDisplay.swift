@@ -37,6 +37,7 @@ extension String {
         case "接案收入", "接案": return "Freelance"
         case "投資收益", "配息": return "Investment Income"
         case "退款": return "Refund"
+        case "轉帳": return "Transfer"
         case "家人轉帳": return "Family Transfer"
         case "其他": return "Other"
         default: return self
@@ -64,6 +65,7 @@ extension TransactionType {
         case .refund: return "Refund"
         case .fee: return "Fee"
         case .withdrawal: return "Withdrawal"
+        case .balanceAdjustment: return "Balance Adjustment"
         case .unknown: return "Unknown"
         }
     }
@@ -97,6 +99,62 @@ extension FixedIncome.Status {
         case .active: return "Active"
         case .paused: return "Paused"
         case .ended: return "Ended"
+        }
+    }
+}
+
+extension AccountType {
+    func displayName(locale: Locale) -> String {
+        guard locale.countinUsesEnglish else { return displayName }
+        switch self {
+        case .checking:   return "Checking"
+        case .savings:    return "Savings"
+        case .investment: return "Investment"
+        case .cash:       return "Cash"
+        case .eWallet:    return "E-Wallet"
+        }
+    }
+}
+
+extension Holding.AssetType {
+    func displayName(locale: Locale) -> String {
+        guard locale.countinUsesEnglish else { return displayName }
+        switch self {
+        case .stock:  return "Stock"
+        case .etf:    return "ETF"
+        case .fund:   return "Fund"
+        case .crypto: return "Crypto"
+        case .other:  return "Other"
+        }
+    }
+}
+
+extension InvestmentTrade.Side {
+    func displayName(locale: Locale) -> String {
+        guard locale.countinUsesEnglish else { return displayName }
+        switch self {
+        case .buy:  return "Buy"
+        case .sell: return "Sell"
+        }
+    }
+}
+
+extension Loan.Kind {
+    func displayName(locale: Locale) -> String {
+        guard locale.countinUsesEnglish else { return displayName }
+        switch self {
+        case .lend:   return "Lent"
+        case .borrow: return "Borrowed"
+        }
+    }
+}
+
+extension Loan.Status {
+    func displayName(locale: Locale) -> String {
+        guard locale.countinUsesEnglish else { return displayName }
+        switch self {
+        case .outstanding: return "Outstanding"
+        case .settled:     return "Settled"
         }
     }
 }

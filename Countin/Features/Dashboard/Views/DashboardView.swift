@@ -4,101 +4,75 @@ struct DashboardView: View {
     @Environment(\.locale) private var locale
 
     @State private var vm = DashboardViewModel()
-    @State private var showAddSheet = false
     @AppStorage("countin.hideSensitiveAmounts") private var hideSensitiveAmounts = false
 
     var body: some View {
         NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                ScrollView {
-                    LazyVStack(spacing: DesignTokens.Spacing.lg) {
-                        CashFlowSummaryCard(
-                            income: vm.monthlyIncome,
-                            expenses: vm.monthlyExpenses,
-                            remaining: vm.remainingThisMonth,
-                            cumulativeSurplus: vm.cumulativeSurplus,
-                            hideAmounts: hideSensitiveAmounts,
-                            onTogglePrivacy: { hideSensitiveAmounts.toggle() }
-                        )
+            ScrollView {
+                LazyVStack(spacing: DesignTokens.Spacing.lg) {
+                    CashFlowSummaryCard(
+                        income: vm.monthlyIncome,
+                        expenses: vm.monthlyExpenses,
+                        remaining: vm.remainingThisMonth,
+                        cumulativeSurplus: vm.cumulativeSurplus,
+                        hideAmounts: hideSensitiveAmounts,
+                        onTogglePrivacy: { hideSensitiveAmounts.toggle() }
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
+
+                    LoanSummaryCard(
+                        receivable: vm.loanReceivable,
+                        payable: vm.loanPayable,
+                        outstandingLoans: vm.outstandingLoans
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
+
+                    BudgetSummaryCard(progresses: vm.budgetProgresses)
                         .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                        BudgetSummaryCard(progresses: vm.budgetProgresses)
-                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                    FixedIncomeSummaryCard(
+                        incomes: vm.fixedIncomes,
+                        monthlyTotal: vm.fixedIncomeMonthlyTotal,
+                        hideAmounts: hideSensitiveAmounts,
+                        onTogglePrivacy: { hideSensitiveAmounts.toggle() }
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                        FixedIncomeSummaryCard(
-                            incomes: vm.fixedIncomes,
-                            monthlyTotal: vm.fixedIncomeMonthlyTotal,
-                            hideAmounts: hideSensitiveAmounts,
-                            onTogglePrivacy: { hideSensitiveAmounts.toggle() }
-                        )
-                        .padding(.horizontal, DesignTokens.Spacing.lg)
+                    SubscriptionSummaryCard(
+                        subscriptions: vm.subscriptions,
+                        monthlyTotal: vm.subscriptionMonthlyTotal
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
 
-                        SubscriptionSummaryCard(
-                            subscriptions: vm.subscriptions,
-                            monthlyTotal: vm.subscriptionMonthlyTotal
-                        )
-                        .padding(.horizontal, DesignTokens.Spacing.lg)
-
-                        RecentTransactionsView(
-                            transactions: vm.recentTransactions,
-                            categoryMap: vm.categoriesById
-                        )
-                        .padding(.horizontal, DesignTokens.Spacing.lg)
-                    }
-                    .padding(.vertical, DesignTokens.Spacing.lg)
-                    .padding(.bottom, 88) // FAB clearance
+                    RecentTransactionsView(
+                        transactions: vm.recentTransactions,
+                        categoryMap: vm.categoriesById
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
                 }
-                .navigationTitle("總覽")
-                .navigationBarTitleDisplayMode(.large)
-                .refreshable { await vm.load() }
-                .task { await vm.load() }
-                .onAppear { Task { await vm.load() } }
-                .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in
-                    Task { await vm.load() }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .countinBudgetsChanged)) { _ in
-                    Task { await vm.load() }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .countinSubscriptionsChanged)) { _ in
-                    Task { await vm.load() }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .countinFixedIncomesChanged)) { _ in
-                    Task { await vm.load() }
-                }
-
-                addButton
-                    .padding(.trailing, DesignTokens.Spacing.xl)
-                    .padding(.bottom, DesignTokens.Spacing.xl)
+                .padding(.vertical, DesignTokens.Spacing.lg)
             }
-            .sheet(isPresented: $showAddSheet) {
-                AddTransactionView { saved in
-                    if saved != nil { Task { await vm.load() } }
-                }
+            .navigationTitle("總覽")
+            .navigationBarTitleDisplayMode(.large)
+            .refreshable { await vm.load() }
+            .task { await vm.load() }
+            .onAppear { Task { await vm.load() } }
+            .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in
+                Task { await vm.load() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .countinBudgetsChanged)) { _ in
+                Task { await vm.load() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .countinSubscriptionsChanged)) { _ in
+                Task { await vm.load() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .countinFixedIncomesChanged)) { _ in
+                Task { await vm.load() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .countinLoansChanged)) { _ in
+                Task { await vm.load() }
             }
         }
-    }
-
-    private var addButton: some View {
-        Button {
-            HapticFeedback.soft.play()
-            showAddSheet = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 60, height: 60)
-                .background(
-                    Circle()
-                        .fill(DesignTokens.Color.accent)
-                        .shadow(
-                            color: DesignTokens.Shadow.elevated.color,
-                            radius: DesignTokens.Shadow.elevated.radius,
-                            y: DesignTokens.Shadow.elevated.y
-                        )
-                )
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(Text("新增交易"))
     }
 }
 
@@ -117,12 +91,9 @@ private struct CashFlowSummaryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             HStack {
-                Text("本月現金流")
+                Text(locale.countinUsesEnglish ? "Current Balance" : "目前餘額")
                     .font(.headline)
                 Spacer()
-                Text(remaining >= 0 ? "可用餘額" : "本月超支")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(remaining >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
                 Button(action: onTogglePrivacy) {
                     Image(systemName: hideAmounts ? "eye.slash" : "eye")
                         .font(.caption.weight(.semibold))
@@ -134,26 +105,27 @@ private struct CashFlowSummaryCard: View {
                 .accessibilityLabel(Text(LocalizedStringKey(hideAmounts ? "顯示金額" : "隱藏金額")))
             }
 
-            Text(String.privateAmount(remaining.twdString(locale: locale), hidden: hideAmounts))
+            // Headline = running balance (reconciled by 帳務校正), not this month's flow.
+            Text(String.privateAmount(cumulativeSurplus.twdString(locale: locale), hidden: hideAmounts))
                 .font(DesignTokens.Typography.amountHero(size: 34))
-                .foregroundStyle(remaining >= 0 ? DesignTokens.Color.textPrimary : DesignTokens.Color.expense)
+                .foregroundStyle(cumulativeSurplus >= 0 ? DesignTokens.Color.textPrimary : DesignTokens.Color.expense)
                 .contentTransition(.numericText())
 
             HStack(spacing: DesignTokens.Spacing.sm) {
-                metric(title: "收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
-                metric(title: "支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
+                metric(title: locale.countinUsesEnglish ? "Income" : "本月收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
+                metric(title: locale.countinUsesEnglish ? "Expenses" : "本月支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
             }
 
             Divider()
 
             HStack {
-                Label("累積盈餘", systemImage: "sum")
+                Label(locale.countinUsesEnglish ? "This month's net" : "本月結餘", systemImage: "calendar")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                 Spacer()
-                Text(String.privateAmount(cumulativeSurplus.twdString(locale: locale), hidden: hideAmounts))
+                Text(String.privateAmount(remaining.twdString(locale: locale), hidden: hideAmounts))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(cumulativeSurplus >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
+                    .foregroundStyle(remaining >= 0 ? DesignTokens.Color.income : DesignTokens.Color.expense)
             }
         }
         .cardStyle()
@@ -167,7 +139,7 @@ private struct CashFlowSummaryCard: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(color.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(title))
+                Text(title)
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                 Text(String.privateAmount(value.twdString(locale: locale), hidden: hideAmounts))

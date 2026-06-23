@@ -204,6 +204,15 @@
 "完整記支出" = "Full Expense Entry";
 "完整記收入" = "Full Income Entry";
 "重複上一筆" = "Repeat Last";
+"借還款" = "Loans";
+"帳務校正" = "Balance Adjustment";
+"資產" = "Assets";
+"我的錢包" = "My Wallet";
+"工具" = "Tools";
+"理財" = "Finance";
+"資產總覽" = "Asset Overview";
+"投資" = "Investments";
+"內部轉帳" = "Transfer";
 "查詢" = "Query";
 "查看本月現金流" = "View Monthly Cash Flow";
 "管理預算" = "Manage Budgets";
