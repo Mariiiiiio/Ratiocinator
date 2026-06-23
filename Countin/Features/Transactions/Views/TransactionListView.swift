@@ -378,8 +378,12 @@ struct TransactionRowView: View {
         // so it doesn't read as spending/earning in the list (it's excluded from
         // the income/expense totals).
         if transaction.type == .balanceAdjustment { return DesignTokens.Color.textSecondary }
-        // 內部轉帳 moves money between accounts — neutral blue, not income/expense.
-        if transaction.type == .internalTransfer { return DesignTokens.Color.transfer }
+        // 內部轉帳（記帳↔理財）moves money between wallets — neutral blue, not income/expense.
+        if transaction.type == .internalTransfer
+            || transaction.type == .investmentDeposit
+            || transaction.type == .investmentWithdraw {
+            return DesignTokens.Color.transfer
+        }
         switch transaction.direction {
         case .credit: return DesignTokens.Color.income
         case .debit:  return DesignTokens.Color.expense

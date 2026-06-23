@@ -1,34 +1,26 @@
 import SwiftUI
 
-/// 資產總覽 — total assets across all accounts (cash / bank / e-payment /
-/// investment) plus the market value of investment holdings, broken down by type.
+/// 資產總覽 — the 理財 wallet: cash transferred in from 記帳 plus the market
+/// value of investment holdings. Internal transfers are the only way cash enters.
 struct WealthOverviewView: View {
     @Environment(\.locale) private var locale
     @Environment(\.moduleAccent) private var accent
 
-    @State private var vm = WalletListViewModel()
-    @State private var investmentValue: Double = 0
+    @State private var cash: Double = 0
+    @State private var marketValue: Double = 0
+    @State private var showTransfer = false
 
-    private var totalAssets: Double { vm.totalAssets + investmentValue }
+    private let walletService = FinanceWalletService.shared
+    private let investmentService = InvestmentService.shared
 
-    private var rows: [(label: String, icon: String, total: Double)] {
-        var r = vm.byType.map { group -> (label: String, icon: String, total: Double) in
-            (group.type.displayName(locale: locale), group.type.sfSymbol,
-             group.accounts.reduce(0) { $0 + $1.currentBalance })
-        }
-        if investmentValue != 0 {
-            r.append((locale.countinUsesEnglish ? "Investments" : "投資",
-                      "chart.line.uptrend.xyaxis", investmentValue))
-        }
-        return r
-    }
+    private var total: Double { cash + marketValue }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.lg) {
                     totalCard
-                    if !rows.isEmpty { breakdownCard }
+                    transferButton
                 }
                 .padding(DesignTokens.Spacing.lg)
             }
@@ -36,24 +28,37 @@ struct WealthOverviewView: View {
             .task { await reload() }
             .onAppear { Task { await reload() } }
             .refreshable { await reload() }
-            .onReceive(NotificationCenter.default.publisher(for: .countinAccountsChanged)) { _ in Task { await reload() } }
+            .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in Task { await reload() } }
             .onReceive(NotificationCenter.default.publisher(for: .countinInvestmentsChanged)) { _ in Task { await reload() } }
+            .sheet(isPresented: $showTransfer) {
+                InternalTransferView { Task { await reload() } }
+            }
         }
     }
 
     private var totalCard: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text(locale.countinUsesEnglish ? "Total Assets" : "總資產")
-                .font(.subheadline)
-                .foregroundStyle(DesignTokens.Color.textSecondary)
-            Text(totalAssets.twdString(locale: locale))
-                .font(DesignTokens.Typography.amountHero(size: 36))
-                .foregroundStyle(DesignTokens.Color.textPrimary)
-                .contentTransition(.numericText())
-            if rows.isEmpty {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                Text(locale.countinUsesEnglish ? "Finance Wallet" : "理財總資產")
+                    .font(.subheadline)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Text(total.twdString(locale: locale))
+                    .font(DesignTokens.Typography.amountHero(size: 36))
+                    .foregroundStyle(DesignTokens.Color.textPrimary)
+                    .contentTransition(.numericText())
+            }
+
+            Divider()
+
+            breakdownRow(label: locale.countinUsesEnglish ? "Cash" : "現金",
+                         icon: "banknote", value: cash)
+            breakdownRow(label: locale.countinUsesEnglish ? "Holdings" : "投資持倉",
+                         icon: "chart.line.uptrend.xyaxis", value: marketValue)
+
+            if total == 0 {
                 Text(locale.countinUsesEnglish
-                     ? "Add accounts or record investments to track your assets."
-                     : "新增帳戶或記錄投資，即可統計資產。")
+                     ? "Transfer cash in from 記帳, then record investments."
+                     : "從記帳內部轉帳轉入資金，再記錄投資。")
                     .font(.caption)
                     .foregroundStyle(DesignTokens.Color.textTertiary)
             }
@@ -62,35 +67,42 @@ struct WealthOverviewView: View {
         .cardStyle()
     }
 
-    private var breakdownCard: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(locale.countinUsesEnglish ? "By Type" : "資產分佈")
-                .font(.headline)
-            ForEach(rows, id: \.label) { row in
-                HStack(spacing: DesignTokens.Spacing.md) {
-                    Image(systemName: row.icon)
-                        .font(.body)
-                        .foregroundStyle(accent)
-                        .frame(width: 30)
-                    Text(row.label)
-                        .font(.subheadline)
-                    Spacer()
-                    Text(row.total.twdString(locale: locale))
-                        .font(DesignTokens.Typography.amountInline())
-                        .foregroundStyle(DesignTokens.Color.textPrimary)
-                }
-            }
+    private func breakdownRow(label: String, icon: String, value: Double) -> some View {
+        HStack(spacing: DesignTokens.Spacing.md) {
+            Image(systemName: icon).font(.body).foregroundStyle(accent).frame(width: 30)
+            Text(label).font(.subheadline)
+            Spacer()
+            Text(value.twdString(locale: locale))
+                .font(DesignTokens.Typography.amountInline())
+                .foregroundStyle(DesignTokens.Color.textPrimary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
+    }
+
+    private var transferButton: some View {
+        Button {
+            showTransfer = true
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                Image(systemName: "arrow.left.arrow.right")
+                Text(locale.countinUsesEnglish ? "Internal Transfer" : "內部轉帳")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .background(accent)
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+        }
+        .buttonStyle(.pressable)
     }
 
     private func reload() async {
-        await vm.load()
         do {
-            investmentValue = try await InvestmentService.shared.totalMarketValue()
+            async let c = walletService.cashBalance()
+            async let m = investmentService.totalMarketValue()
+            (cash, marketValue) = try await (c, m)
         } catch {
-            investmentValue = 0
+            cash = 0; marketValue = 0
         }
     }
 }

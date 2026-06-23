@@ -70,7 +70,6 @@ struct MainTabView: View {
                 onFixedIncomes: { activeSheet = .fixedIncomes },
                 onLoans: { activeSheet = .loans },
                 onBalanceAdjustment: { activeSheet = .balanceAdjustment },
-                onWallet: { activeSheet = .wallet },
                 onTransfer: { activeSheet = .transfer }
             )
         case .addExpense:
@@ -87,8 +86,6 @@ struct MainTabView: View {
             NavigationStack { LoanListView() }
         case .balanceAdjustment:
             BalanceAdjustmentView()
-        case .wallet:
-            NavigationStack { WalletListView() }
         case .transfer:
             InternalTransferView()
         }
@@ -149,7 +146,6 @@ private enum ShortcutSheet: String, Identifiable {
     case fixedIncomes
     case loans
     case balanceAdjustment
-    case wallet
     case transfer
 
     var id: String { rawValue }
@@ -186,7 +182,7 @@ private struct AccountingTabView: View {
 // MARK: - 理財 module tabs
 
 private struct FinanceTabView: View {
-    private enum FinanceTab { case overview, investments, wallet }
+    private enum FinanceTab { case overview, investments }
     @State private var tab: FinanceTab = .overview
 
     var body: some View {
@@ -198,10 +194,6 @@ private struct FinanceTabView: View {
             InvestmentsView()
                 .tabItem { Label("投資", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(FinanceTab.investments)
-
-            NavigationStack { WalletListView() }
-                .tabItem { Label("我的錢包", systemImage: "wallet.bifold") }
-                .tag(FinanceTab.wallet)
         }
         .moduleBackground(DesignTokens.Color.financeAccent)
     }

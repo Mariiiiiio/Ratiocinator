@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(AppLanguage.storageKey) private var languageRawValue = AppLanguage.system.rawValue
     @State private var showBalanceAdjustment = false
+    @State private var showTransfer = false
 
     var body: some View {
         NavigationStack {
@@ -10,11 +11,6 @@ struct SettingsView: View {
                 AccountSection()
 
                 Section("工具") {
-                    NavigationLink {
-                        WalletListView()
-                    } label: {
-                        Label("我的錢包", systemImage: "wallet.bifold")
-                    }
                     NavigationLink {
                         LoanListView()
                     } label: {
@@ -24,6 +20,12 @@ struct SettingsView: View {
                         showBalanceAdjustment = true
                     } label: {
                         Label("帳務校正", systemImage: "equal.circle")
+                    }
+                    .tint(DesignTokens.Color.textPrimary)
+                    Button {
+                        showTransfer = true
+                    } label: {
+                        Label("內部轉帳", systemImage: "arrow.left.arrow.right")
                     }
                     .tint(DesignTokens.Color.textPrimary)
                 }
@@ -64,6 +66,9 @@ struct SettingsView: View {
             .navigationTitle("設定")
             .sheet(isPresented: $showBalanceAdjustment) {
                 BalanceAdjustmentView()
+            }
+            .sheet(isPresented: $showTransfer) {
+                InternalTransferView()
             }
         }
     }

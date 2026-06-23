@@ -197,7 +197,12 @@ final class TransactionRepository: Repository, @unchecked Sendable {
                         WHEN type = 'balanceAdjustment' AND direction = 'credit' THEN amount
                         WHEN type = 'balanceAdjustment' AND direction = 'debit'  THEN -amount
                         ELSE 0
-                      END), 0) as adjustmentNet
+                      END), 0) as adjustmentNet,
+                      COALESCE(SUM(CASE
+                        WHEN type = 'investmentWithdraw' THEN amount
+                        WHEN type = 'investmentDeposit'  THEN -amount
+                        ELSE 0
+                      END), 0) as transferNet
                     FROM transactions
                     WHERE isConfirmed = 1
                 """
@@ -205,7 +210,9 @@ final class TransactionRepository: Repository, @unchecked Sendable {
             let incomeTotal = rows.first?["incomeTotal"] as? Double ?? 0
             let expenseTotal = rows.first?["expenseTotal"] as? Double ?? 0
             let adjustmentNet = rows.first?["adjustmentNet"] as? Double ?? 0
-            return incomeTotal - expenseTotal + adjustmentNet
+            // 內部轉帳：轉入理財(investmentDeposit) 減少記帳餘額；轉回記帳(investmentWithdraw) 增加。
+            let transferNet = rows.first?["transferNet"] as? Double ?? 0
+            return incomeTotal - expenseTotal + adjustmentNet + transferNet
         }
     }
 
