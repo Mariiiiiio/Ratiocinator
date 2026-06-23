@@ -95,9 +95,42 @@ final class InvestmentService: @unchecked Sendable {
         }
     }
 
-    /// Total market value across all holdings — used by 資產總覽.
+    /// Portfolio totals converted to TWD via current FX (each holding's stats
+    /// are in its native currency). TWD-only portfolios make no network calls.
+    func totalsTWD(_ summaries: [HoldingSummary]) async -> PortfolioTotals {
+        let currencies = Set(summaries.map { $0.holding.currency })
+        var rates: [String: Double] = [:]
+        for c in currencies { rates[c] = (try? await QuoteService.shared.rateToTWD(c)) ?? 1 }
+        return summaries.reduce(into: PortfolioTotals()) { acc, s in
+            let r = rates[s.holding.currency] ?? 1
+            acc.marketValue += s.stats.marketValue * r
+            acc.costBasis += s.stats.costBasis * r
+            acc.unrealizedPnL += s.stats.unrealizedPnL * r
+            acc.realizedPnL += s.stats.realizedPnL * r
+        }
+    }
+
+    /// Total market value across all holdings in TWD — used by 資產總覽.
     func totalMarketValue() async throws -> Double {
-        totals(try await holdingsWithStats()).marketValue
+        await totalsTWD(try await holdingsWithStats()).marketValue
+    }
+
+    /// Refresh every holding's `currentPrice` from live quotes (best-effort:
+    /// failures leave the existing manual price untouched). Returns how many
+    /// updated. // ponytail: per-symbol fetch; fine for a personal portfolio's size.
+    @discardableResult
+    func refreshPrices() async -> Int {
+        let holdings = (try? await holdingRepo.findAll()) ?? []
+        var updated = 0
+        for holding in holdings {
+            guard let quote = try? await QuoteService.shared.fetchPrice(symbol: holding.symbol),
+                  quote.price > 0 else { continue }
+            let currency = quote.currency.isEmpty ? holding.currency : quote.currency
+            if (try? await holdingRepo.updateQuote(holding.id, currentPrice: quote.price, currency: currency)) != nil {
+                updated += 1
+            }
+        }
+        return updated
     }
 
     /// Record a trade against an existing holding.
@@ -112,9 +145,10 @@ final class InvestmentService: @unchecked Sendable {
     /// Create a new instrument and record its first trade. `currentPrice`
     /// defaults to the trade price so unrealized P&L starts at zero.
     func recordTradeForNewHolding(symbol: String, name: String, assetType: Holding.AssetType,
+                                  currency: String = "TWD",
                                   side: InvestmentTrade.Side, quantity: Double, price: Double,
                                   fee: Double, date: Date = Date(), note: String? = nil) async throws {
-        let holding = Holding(symbol: symbol, name: name, assetType: assetType, currentPrice: price)
+        let holding = Holding(symbol: symbol, name: name, assetType: assetType, currentPrice: price, currency: currency)
         _ = try await holdingRepo.create(holding)
         _ = try await recordTrade(holdingId: holding.id, side: side, quantity: quantity,
                                   price: price, fee: fee, date: date, note: note)

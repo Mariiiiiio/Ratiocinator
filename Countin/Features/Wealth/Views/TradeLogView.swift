@@ -70,6 +70,7 @@ struct TradeLogView: View {
 
     private func row(_ trade: InvestmentTrade) -> some View {
         let holding = holdingsById[trade.holdingId]
+        let cur = holding?.currency ?? "TWD"
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(holding?.name ?? trade.holdingId)
@@ -77,14 +78,14 @@ struct TradeLogView: View {
                 HStack(spacing: 4) {
                     Text(trade.side.displayName(locale: locale))
                         .foregroundStyle(trade.side == .buy ? DesignTokens.Color.income : DesignTokens.Color.expense)
-                    Text("· \(formatQty(trade.quantity)) × \(trade.price.twdString(locale: locale))")
+                    Text("· \(formatQty(trade.quantity)) × \(trade.price.money(cur, locale: locale))")
                         .foregroundStyle(DesignTokens.Color.textSecondary)
                 }
                 .font(.caption)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(trade.cashFlow.twdString(locale: locale))
+                Text(trade.cashFlow.money(cur, locale: locale))
                     .font(DesignTokens.Typography.amountInline(size: 14))
                 Text(trade.tradeDate.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption2).foregroundStyle(DesignTokens.Color.textTertiary)

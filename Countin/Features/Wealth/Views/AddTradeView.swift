@@ -15,6 +15,10 @@ struct AddTradeView: View {
     @State private var symbol = ""
     @State private var name = ""
     @State private var assetType: Holding.AssetType = .stock
+    @State private var currency = "TWD"
+    @State private var searchQuery = ""
+    @State private var searchResults: [SymbolSearchResult] = []
+    @State private var searchTask: Task<Void, Never>?
 
     @State private var side: InvestmentTrade.Side = .buy
     @State private var quantity: Double = 0
@@ -42,6 +46,11 @@ struct AddTradeView: View {
     }
     private var total: Double {
         side == .buy ? quantity * price + fee : quantity * price - fee
+    }
+    private var tradeCurrency: String {
+        if let preset = presetHolding { return preset.currency }
+        if let id = selectedHoldingId, let h = holdings.first(where: { $0.id == id }) { return h.currency }
+        return currency
     }
 
     var body: some View {
@@ -106,6 +115,36 @@ struct AddTradeView: View {
                 }
             }
             if isNew {
+                field(label: locale.countinUsesEnglish ? "Search (auto-fills name/type/price)" : "搜尋標的（自動帶出名稱/類型/現價）", icon: "magnifyingglass") {
+                    VStack(spacing: 0) {
+                        TextField(locale.countinUsesEnglish ? "Symbol or name, e.g. 2330 / AAPL / BTC" : "代號或名稱，如 2330 / AAPL / BTC", text: $searchQuery)
+                            .textInputAutocapitalization(.never)
+                            .padding(DesignTokens.Spacing.md)
+                            .onChange(of: searchQuery) { _, q in scheduleSearch(q) }
+                        if !searchResults.isEmpty {
+                            ForEach(searchResults.prefix(6)) { result in
+                                Divider()
+                                Button { applySearch(result) } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(result.symbol).font(.subheadline.weight(.medium))
+                                            Text(result.name).font(.caption).foregroundStyle(DesignTokens.Color.textSecondary).lineLimit(1)
+                                        }
+                                        Spacer()
+                                        Text(result.assetType.displayName(locale: locale))
+                                            .font(.caption2).foregroundStyle(DesignTokens.Color.textTertiary)
+                                    }
+                                    .contentShape(Rectangle())
+                                    .padding(.horizontal, DesignTokens.Spacing.md)
+                                    .padding(.vertical, DesignTokens.Spacing.sm)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .background(DesignTokens.Color.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+                }
                 field(label: locale.countinUsesEnglish ? "Symbol" : "代號", icon: "number") {
                     TextField(locale.countinUsesEnglish ? "e.g. 2330 / VOO / BTC" : "如：2330 / VOO / BTC", text: $symbol)
                         .textInputAutocapitalization(.characters)
@@ -152,7 +191,7 @@ struct AddTradeView: View {
                               : (locale.countinUsesEnglish ? "Net proceeds" : "回收金額"))
                 .font(.subheadline).foregroundStyle(DesignTokens.Color.textSecondary)
             Spacer()
-            Text(total.twdString(locale: locale))
+            Text(total.money(tradeCurrency, locale: locale))
                 .font(DesignTokens.Typography.amountInline())
                 .foregroundStyle(DesignTokens.Color.textPrimary)
         }
@@ -210,6 +249,32 @@ struct AddTradeView: View {
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
     }
 
+    private func scheduleSearch(_ q: String) {
+        searchTask?.cancel()
+        let query = q.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { searchResults = []; return }
+        searchTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            searchResults = (try? await QuoteService.shared.search(query)) ?? []
+        }
+    }
+
+    private func applySearch(_ r: SymbolSearchResult) {
+        symbol = r.symbol
+        name = r.name
+        assetType = r.assetType
+        searchResults = []
+        searchQuery = ""
+        HapticFeedback.selection.play()
+        Task { @MainActor in
+            if let quote = try? await QuoteService.shared.fetchPrice(symbol: r.symbol), quote.price > 0 {
+                if price == 0 { price = quote.price }
+                if !quote.currency.isEmpty { currency = quote.currency }
+            }
+        }
+    }
+
     private func bootstrap() async {
         if presetHolding == nil {
             do {
@@ -234,7 +299,8 @@ struct AddTradeView: View {
                 try await service.recordTradeForNewHolding(
                     symbol: symbol.trimmingCharacters(in: .whitespaces).uppercased(),
                     name: name.trimmingCharacters(in: .whitespaces),
-                    assetType: assetType, side: side, quantity: quantity, price: price, fee: fee, date: date, note: noteOrNil)
+                    assetType: assetType, currency: currency.isEmpty ? "TWD" : currency,
+                    side: side, quantity: quantity, price: price, fee: fee, date: date, note: noteOrNil)
             }
             HapticFeedback.success.play()
             onComplete?()

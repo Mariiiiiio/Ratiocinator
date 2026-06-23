@@ -32,6 +32,17 @@ final class HoldingRepository: Repository, @unchecked Sendable {
         await Self.postChanged(object: id)
     }
 
+    /// Update both the live price and the currency reported by the quote.
+    func updateQuote(_ id: String, currentPrice: Double, currency: String) async throws {
+        try await db.write { db in
+            try db.execute(
+                sql: "UPDATE holdings SET currentPrice = ?, currency = ?, updatedAt = ? WHERE id = ?",
+                arguments: [currentPrice, currency, Date(), id]
+            )
+        }
+        await Self.postChanged(object: id)
+    }
+
     // MARK: - Sync hooks
     // ponytail: CloudKit enqueue deferred (sync off); add recordType+mapper when re-enabled
 

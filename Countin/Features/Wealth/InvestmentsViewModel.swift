@@ -7,6 +7,7 @@ final class InvestmentsViewModel {
     var summaries: [InvestmentService.HoldingSummary] = []
     var totals = InvestmentService.PortfolioTotals()
     var isLoading = false
+    var isRefreshing = false
     var error: String?
 
     private let service = InvestmentService.shared
@@ -17,9 +18,18 @@ final class InvestmentsViewModel {
         do {
             let loaded = try await service.holdingsWithStats()
             summaries = loaded
-            totals = service.totals(loaded)
+            totals = await service.totalsTWD(loaded)   // summary shown in TWD
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Fetch live prices for all holdings, then reload. Best-effort.
+    func refresh() async {
+        guard !summaries.isEmpty else { await load(); return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        await service.refreshPrices()
+        await load()
     }
 }

@@ -47,12 +47,22 @@ struct InvestmentsView: View {
                         .disabled(vm.summaries.isEmpty)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    if vm.isRefreshing {
+                        ProgressView()
+                    } else {
+                        Button { Task { await vm.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                            .disabled(vm.summaries.isEmpty)
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { showAddTrade = true } label: { Image(systemName: "plus") }
                 }
             }
-            .task { await vm.load() }
-            .onAppear { Task { await vm.load() } }
-            .refreshable { await vm.load() }
+            .task {
+                await vm.load()
+                await vm.refresh()   // auto-pull live prices on open
+            }
+            .refreshable { await vm.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: .countinInvestmentsChanged)) { _ in
                 Task { await vm.load() }
             }
@@ -81,6 +91,12 @@ struct InvestmentsView: View {
                 HStack(spacing: DesignTokens.Spacing.md) {
                     pnlMetric(title: locale.countinUsesEnglish ? "Unrealized" : "未實現損益", value: vm.totals.unrealizedPnL)
                     pnlMetric(title: locale.countinUsesEnglish ? "Realized" : "已實現損益", value: vm.totals.realizedPnL)
+                }
+                if hasForeign {
+                    Text(locale.countinUsesEnglish ? "Totals in TWD; foreign holdings converted at current FX."
+                                                   : "總額為台幣；外幣持倉以即時匯率換算。")
+                        .font(.caption2)
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,9 +127,9 @@ struct InvestmentsView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(s.stats.marketValue.twdString(locale: locale))
+                Text(s.stats.marketValue.money(s.holding.currency, locale: locale))
                     .font(DesignTokens.Typography.amountInline())
-                Text("\(signedTWD(s.stats.unrealizedPnL)) (\(percent(s.stats.unrealizedReturn)))")
+                Text("\(signedMoney(s.stats.unrealizedPnL, s.holding.currency)) (\(percent(s.stats.unrealizedReturn)))")
                     .font(.caption2)
                     .foregroundStyle(pnlColor(s.stats.unrealizedPnL))
             }
@@ -123,6 +139,10 @@ struct InvestmentsView: View {
 
     // MARK: - Formatting helpers
 
+    private var hasForeign: Bool {
+        vm.summaries.contains { let c = $0.holding.currency; return !c.isEmpty && c != "TWD" }
+    }
+
     private func pnlColor(_ v: Double) -> Color {
         if abs(v) < 0.005 { return DesignTokens.Color.textSecondary }
         return v > 0 ? DesignTokens.Color.income : DesignTokens.Color.expense
@@ -130,6 +150,10 @@ struct InvestmentsView: View {
 
     private func signedTWD(_ v: Double) -> String {
         (v > 0 ? "+" : v < 0 ? "−" : "") + abs(v).twdString(locale: locale)
+    }
+
+    private func signedMoney(_ v: Double, _ currency: String) -> String {
+        (v > 0 ? "+" : v < 0 ? "−" : "") + abs(v).money(currency, locale: locale)
     }
 
     private func percent(_ frac: Double) -> String {

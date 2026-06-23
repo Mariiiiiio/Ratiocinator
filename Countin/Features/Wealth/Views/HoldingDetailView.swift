@@ -47,9 +47,9 @@ struct HoldingDetailView: View {
     private var statsSection: some View {
         Section {
             statRow(locale.countinUsesEnglish ? "Quantity" : "持有數量", value: formatQty(stats.quantity))
-            statRow(locale.countinUsesEnglish ? "Avg cost" : "平均成本", value: stats.averageCost.twdString(locale: locale))
-            statRow(locale.countinUsesEnglish ? "Cost basis" : "投入成本", value: stats.costBasis.twdString(locale: locale))
-            statRow(locale.countinUsesEnglish ? "Market value" : "市值", value: stats.marketValue.twdString(locale: locale))
+            statRow(locale.countinUsesEnglish ? "Avg cost" : "平均成本", value: stats.averageCost.money(holding.currency, locale: locale))
+            statRow(locale.countinUsesEnglish ? "Cost basis" : "投入成本", value: stats.costBasis.money(holding.currency, locale: locale))
+            statRow(locale.countinUsesEnglish ? "Market value" : "市值", value: stats.marketValue.money(holding.currency, locale: locale))
             statRow(locale.countinUsesEnglish ? "Unrealized" : "未實現損益", value: signedTWD(stats.unrealizedPnL), color: pnlColor(stats.unrealizedPnL))
             statRow(locale.countinUsesEnglish ? "Realized" : "已實現損益", value: signedTWD(stats.realizedPnL), color: pnlColor(stats.realizedPnL))
         } header: {
@@ -58,16 +58,26 @@ struct HoldingDetailView: View {
     }
 
     private var priceSection: some View {
-        Section(locale.countinUsesEnglish ? "Current Price (manual)" : "現價（手動更新）") {
+        Section {
             HStack {
                 TextField("0", value: $currentPrice, format: .number)
                     .keyboardType(.decimalPad)
-                Button(locale.countinUsesEnglish ? "Update" : "更新") {
+                Button { Task { await fetchLivePrice() } } label: {
+                    Image(systemName: "arrow.down.circle")
+                }
+                .buttonStyle(.bordered)
+                .tint(accent)
+                Button(locale.countinUsesEnglish ? "Save" : "更新") {
                     Task { await updatePrice() }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
             }
+        } header: {
+            Text(locale.countinUsesEnglish ? "Current Price" : "現價")
+        } footer: {
+            Text(locale.countinUsesEnglish ? "Tap ↓ to fetch the live price, or type it manually."
+                                           : "點 ↓ 抓取即時報價，或手動輸入。")
         }
     }
 
@@ -96,12 +106,12 @@ struct HoldingDetailView: View {
                 Text(trade.side.displayName(locale: locale))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(trade.side == .buy ? DesignTokens.Color.income : DesignTokens.Color.expense)
-                Text("\(formatQty(trade.quantity)) × \(trade.price.twdString(locale: locale))")
+                Text("\(formatQty(trade.quantity)) × \(trade.price.money(holding.currency, locale: locale))")
                     .font(.caption).foregroundStyle(DesignTokens.Color.textSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(trade.cashFlow.twdString(locale: locale))
+                Text(trade.cashFlow.money(holding.currency, locale: locale))
                     .font(DesignTokens.Typography.amountInline(size: 14))
                 Text(trade.tradeDate.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption2).foregroundStyle(DesignTokens.Color.textTertiary)
@@ -137,6 +147,13 @@ struct HoldingDetailView: View {
         } catch { self.error = error.localizedDescription }
     }
 
+    private func fetchLivePrice() async {
+        if let quote = try? await QuoteService.shared.fetchPrice(symbol: holding.symbol), quote.price > 0 {
+            currentPrice = quote.price
+            await updatePrice()
+        }
+    }
+
     private func delete(_ id: String) async {
         do {
             try await tradeRepo.delete(id)
@@ -151,7 +168,7 @@ struct HoldingDetailView: View {
         return v > 0 ? DesignTokens.Color.income : DesignTokens.Color.expense
     }
     private func signedTWD(_ v: Double) -> String {
-        (v > 0 ? "+" : v < 0 ? "−" : "") + abs(v).twdString(locale: locale)
+        (v > 0 ? "+" : v < 0 ? "−" : "") + abs(v).money(holding.currency, locale: locale)
     }
     private func formatQty(_ q: Double) -> String {
         q.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(q)) : String(format: "%.4g", q)
