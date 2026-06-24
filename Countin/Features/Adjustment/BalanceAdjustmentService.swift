@@ -27,7 +27,8 @@ final class BalanceAdjustmentService: @unchecked Sendable {
     /// Pure: the correction transaction needed to move `book` to `actual`, or
     /// nil when they already match (within 1 cent). Income when actual > book,
     /// expense when actual < book. Kept pure so it's unit-testable without a DB.
-    static func adjustmentTransaction(book: Double, actual: Double, now: Date = Date()) -> DBTransaction? {
+    static func adjustmentTransaction(book: Double, actual: Double, now: Date = Date(),
+                                      label: String = "帳務校正") -> DBTransaction? {
         let diff = actual - book
         guard abs(diff) >= 0.01 else { return nil }
         return DBTransaction(
@@ -35,7 +36,7 @@ final class BalanceAdjustmentService: @unchecked Sendable {
             type: .balanceAdjustment,
             amount: abs(diff),
             direction: diff > 0 ? .credit : .debit,
-            description: "帳務校正",
+            description: label,
             transactionDate: now,
             isConfirmed: true,
             confidenceScore: 1.0,
@@ -47,9 +48,9 @@ final class BalanceAdjustmentService: @unchecked Sendable {
     /// Posts the correction transaction. Returns the applied diff (actual − book),
     /// or nil when no adjustment was needed.
     @discardableResult
-    func adjust(toActual actual: Double, now: Date = Date()) async throws -> Double? {
+    func adjust(toActual actual: Double, now: Date = Date(), label: String = "帳務校正") async throws -> Double? {
         let book = try await txRepo.cumulativeSurplus()
-        guard let tx = Self.adjustmentTransaction(book: book, actual: actual, now: now) else { return nil }
+        guard let tx = Self.adjustmentTransaction(book: book, actual: actual, now: now, label: label) else { return nil }
         _ = try await txRepo.create(tx)
         return actual - book
     }
