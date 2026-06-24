@@ -75,6 +75,7 @@ struct AddTradeView: View {
                 }
             }
             .task { await bootstrap() }
+            .onDisappear { searchTask?.cancel() }
             .alert(locale.countinUsesEnglish ? "Save Failed" : "儲存失敗", isPresented: errorBinding) {
                 Button(locale.countinUsesEnglish ? "OK" : "好") { error = nil }
             } message: { Text(error ?? "") }

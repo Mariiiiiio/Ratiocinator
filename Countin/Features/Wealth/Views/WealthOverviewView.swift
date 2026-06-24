@@ -26,7 +26,6 @@ struct WealthOverviewView: View {
             }
             .navigationTitle("資產總覽")
             .task { await reload() }
-            .onAppear { Task { await reload() } }
             .refreshable { await reload() }
             .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in Task { await reload() } }
             .onReceive(NotificationCenter.default.publisher(for: .countinInvestmentsChanged)) { _ in Task { await reload() } }

@@ -45,6 +45,7 @@ struct InvestmentsView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showTradeLog = true } label: { Image(systemName: "list.bullet.rectangle") }
                         .disabled(vm.summaries.isEmpty)
+                        .accessibilityLabel(Text(locale.countinUsesEnglish ? "Trade log" : "交易紀錄"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if vm.isRefreshing {
@@ -52,10 +53,12 @@ struct InvestmentsView: View {
                     } else {
                         Button { Task { await vm.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                             .disabled(vm.summaries.isEmpty)
+                            .accessibilityLabel(Text(locale.countinUsesEnglish ? "Refresh prices" : "更新報價"))
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAddTrade = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(Text(locale.countinUsesEnglish ? "Record trade" : "記錄交易"))
                 }
             }
             .task {

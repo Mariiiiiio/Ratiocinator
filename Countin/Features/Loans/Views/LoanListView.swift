@@ -38,10 +38,10 @@ struct LoanListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(Text(locale.countinUsesEnglish ? "Add loan" : "新增借還款"))
             }
         }
         .task { await vm.load() }
-        .onAppear { Task { await vm.load() } }
         .refreshable { await vm.load() }
         .sheet(isPresented: $showAdd) {
             LoanEditView(editing: nil) { Task { await vm.load() } }

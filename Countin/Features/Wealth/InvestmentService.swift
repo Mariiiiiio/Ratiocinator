@@ -25,16 +25,21 @@ struct HoldingStats: Sendable, Equatable {
                 cost += t.quantity * t.price + t.fee
                 qty += t.quantity
             case .sell:
+                // Can't sell more than held — clamp so phantom shares don't
+                // inflate realized P&L or drive cost/qty negative.
+                let sellQty = min(t.quantity, qty)
+                guard sellQty > 0 else { continue }
                 let avg = qty > 0 ? cost / qty : 0
-                let proceeds = t.quantity * t.price - t.fee
-                let costRemoved = avg * t.quantity
+                let proceeds = sellQty * t.price - t.fee
+                let costRemoved = avg * sellQty
                 realized += proceeds - costRemoved
                 cost -= costRemoved
-                qty -= t.quantity
+                qty -= sellQty
             }
         }
-        // Guard tiny negative residue from float math.
-        if qty <= 0.0000001 { qty = 0; cost = 0 }
+        // Absorb float residue from net-zero sells, but keep real tiny (e.g.
+        // satoshi-scale) balances — threshold well below the smallest unit.
+        if qty <= 0.000000001 { qty = 0; cost = 0 }
         let avg = qty > 0 ? cost / qty : 0
         let marketValue = qty * currentPrice
         return HoldingStats(
@@ -100,7 +105,7 @@ final class InvestmentService: @unchecked Sendable {
     func totalsTWD(_ summaries: [HoldingSummary]) async -> PortfolioTotals {
         let currencies = Set(summaries.map { $0.holding.currency })
         var rates: [String: Double] = [:]
-        for c in currencies { rates[c] = (try? await QuoteService.shared.rateToTWD(c)) ?? 1 }
+        for c in currencies { rates[c] = await QuoteService.shared.rateToTWD(c) }
         return summaries.reduce(into: PortfolioTotals()) { acc, s in
             let r = rates[s.holding.currency] ?? 1
             acc.marketValue += s.stats.marketValue * r

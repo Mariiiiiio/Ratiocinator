@@ -50,6 +50,22 @@ final class HoldingStatsTests: XCTestCase {
         XCTAssertEqual(s.unrealizedPnL, 0)
     }
 
+    // Selling more than held must clamp to the held quantity — no phantom
+    // shares inflating realized P&L, no negative cost basis.
+    func test_sellMoreThanHeld_clampsToHeld() {
+        let s = HoldingStats.compute(trades: [trade(.buy, 10, 100, day: 1), trade(.sell, 15, 150, day: 2)], currentPrice: 150)
+        XCTAssertEqual(s.quantity, 0)
+        XCTAssertEqual(s.costBasis, 0)
+        XCTAssertEqual(s.realizedPnL, 500)   // only the 10 real shares: 10×(150−100)
+    }
+
+    // A sub-100-satoshi crypto balance must NOT be erased by the residue guard.
+    func test_tinyCryptoBalance_survives() {
+        let s = HoldingStats.compute(trades: [trade(.buy, 0.00000005, 60000)], currentPrice: 60000)
+        XCTAssertEqual(s.quantity, 0.00000005, accuracy: 1e-12)
+        XCTAssertGreaterThan(s.marketValue, 0)
+    }
+
     // Trades must be applied in date order even if passed out of order.
     func test_tradesAppliedInDateOrder() {
         let s = HoldingStats.compute(trades: [trade(.sell, 5, 150, day: 2), trade(.buy, 10, 100, day: 1)], currentPrice: 100)

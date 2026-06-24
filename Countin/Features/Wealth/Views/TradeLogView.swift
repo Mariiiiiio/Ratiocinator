@@ -20,11 +20,19 @@ struct TradeLogView: View {
 
     var body: some View {
         Group {
-            if filtered.isEmpty {
+            if trades.isEmpty {
                 ContentUnavailableView(
                     locale.countinUsesEnglish ? "No Trades" : "尚無交易",
                     systemImage: "list.bullet.rectangle"
                 )
+            } else if filtered.isEmpty {
+                ContentUnavailableView {
+                    Label(locale.countinUsesEnglish ? "No Matches" : "沒有符合的交易", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text(locale.countinUsesEnglish ? "No trades of this type." : "沒有這個類型的交易。")
+                } actions: {
+                    Button(locale.countinUsesEnglish ? "Show All" : "顯示全部") { filterType = nil }
+                }
             } else {
                 List {
                     ForEach(filtered) { trade in
@@ -66,6 +74,7 @@ struct TradeLogView: View {
         } label: {
             Image(systemName: filterType == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
+        .accessibilityLabel(Text(locale.countinUsesEnglish ? "Filter" : "篩選"))
     }
 
     private func row(_ trade: InvestmentTrade) -> some View {

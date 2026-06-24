@@ -33,6 +33,7 @@ struct HoldingDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAddTrade = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(Text(locale.countinUsesEnglish ? "Record trade" : "記錄交易"))
             }
         }
         .task { await load() }
@@ -67,6 +68,7 @@ struct HoldingDetailView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(accent)
+                .accessibilityLabel(Text(locale.countinUsesEnglish ? "Fetch live price" : "抓取現價"))
                 Button(locale.countinUsesEnglish ? "Save" : "更新") {
                     Task { await updatePrice() }
                 }

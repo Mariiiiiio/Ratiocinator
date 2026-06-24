@@ -42,7 +42,7 @@ final class FinanceWalletService: @unchecked Sendable {
 
         var tradesTWD = 0.0
         for entry in tradeNets {
-            let rate = (try? await QuoteService.shared.rateToTWD(entry.currency)) ?? 1
+            let rate = await QuoteService.shared.rateToTWD(entry.currency)
             tradesTWD += entry.net * rate
         }
         return transfersNet + tradesTWD

@@ -42,13 +42,21 @@ final class QuoteService: @unchecked Sendable {
         return try Self.parsePrice(from: data, fallbackSymbol: s)
     }
 
-    /// FX rate of `code` → TWD (e.g. USD → 31.6). TWD/empty short-circuits to 1
-    /// with no network call. // ponytail: current rate only, no historical FX.
-    func rateToTWD(_ code: String) async throws -> Double {
+    /// FX rate of `code` → TWD (e.g. USD → 31.6). TWD/empty → 1 with no network.
+    /// Best-effort + non-throwing: on a fetch failure it falls back to the LAST
+    /// SUCCESSFUL rate (persisted) rather than 1.0 — a 1.0 fallback would be a
+    /// wrong unit (≈30× understatement for USD), not merely stale.
+    /// // ponytail: current rate only, no historical FX; first-ever-offline → 1.
+    func rateToTWD(_ code: String) async -> Double {
         let c = code.trimmingCharacters(in: .whitespaces).uppercased()
         guard !c.isEmpty, c != "TWD" else { return 1 }
-        let quote = try await fetchPrice(symbol: "\(c)TWD=X")
-        return quote.price > 0 ? quote.price : 1
+        let key = "countin.fx.\(c)"
+        if let quote = try? await fetchPrice(symbol: "\(c)TWD=X"), quote.price > 0 {
+            UserDefaults.standard.set(quote.price, forKey: key)
+            return quote.price
+        }
+        let cached = UserDefaults.standard.double(forKey: key)
+        return cached > 0 ? cached : 1
     }
 
     func search(_ query: String) async throws -> [SymbolSearchResult] {

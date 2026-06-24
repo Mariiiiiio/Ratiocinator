@@ -32,6 +32,20 @@ final class CloudKitSyncEngine {
     ///
     /// Keeping this as a static constant (vs. runtime-detected) avoids brittle
     /// entitlement-introspection on iOS where SecTask APIs are unavailable.
+    ///
+    /// // ponytail debt — BEFORE flipping this to `true`, fix these latent sync
+    /// defects (dormant today, all confirmed by the M3 hardening review):
+    ///   1. applyRemoteChanges()/pull(): a per-record FK failure is swallowed yet
+    ///      the change token still advances → that record is lost forever. Only
+    ///      advance the token when every record applied (or two-pass parent→child).
+    ///   2. enqueueUpsert(): the syncStatus='pendingPush' UPDATE and the syncQueue
+    ///      insert are two separate writes — a crash between them orphans the row.
+    ///      Wrap both in one transaction, or reconcile orphans in drainQueue.
+    ///   3. holdings/investmentTrades have sync metadata columns but NO RecordType
+    ///      /mapper/enqueue wiring → they'd never round-trip (portfolio lost on a
+    ///      fresh device). Wire them (RecordType, CKRecordType, mapper, buildRecord,
+    ///      applyRemoteChanges, tableName, deleteIfExists, repo enqueue) or drop
+    ///      the columns.
     static let isCloudKitAvailable: Bool = false
 
     private let container: CKContainer?
