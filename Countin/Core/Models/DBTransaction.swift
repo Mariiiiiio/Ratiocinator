@@ -14,6 +14,7 @@ enum TransactionType: String, Codable, CaseIterable, Sendable {
     case refund              = "refund"
     case fee                 = "fee"
     case withdrawal          = "withdrawal"
+    case balanceAdjustment   = "balanceAdjustment"
     case unknown             = "unknown"
 
     var displayName: String {
@@ -28,6 +29,7 @@ enum TransactionType: String, Codable, CaseIterable, Sendable {
         case .refund:            return "退款"
         case .fee:               return "手續費"
         case .withdrawal:        return "提款"
+        case .balanceAdjustment: return "帳務校正"
         case .unknown:           return "未知"
         }
     }
@@ -39,6 +41,7 @@ enum TransactionType: String, Codable, CaseIterable, Sendable {
         case .income, .refund:                   return false  // increases netWorth
         case .internalTransfer, .creditCardPayment, .investmentDeposit,
              .investmentWithdraw, .withdrawal:   return false  // neutral
+        case .balanceAdjustment:                 return false  // signed by direction; handled in balance math
         case .unknown:                           return false
         }
     }

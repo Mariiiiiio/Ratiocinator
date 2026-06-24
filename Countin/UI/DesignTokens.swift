@@ -18,8 +18,12 @@ enum DesignTokens {
         /// Tertiary background — used for nested cards or input fields.
         static let surfaceElevated = SwiftUI.Color(.tertiarySystemBackground)
 
-        /// Default accent color (warm amber). User can override at onboarding.
+        /// Default accent color (warm amber) — the 記帳 module's brand color.
         static let accent = SwiftUI.Color(hex: "#F4A536")
+
+        /// 理財 module accent (calm blue-green / teal). Distinct from amber and
+        /// from the warm income green so the finance module reads differently.
+        static let financeAccent = SwiftUI.Color(hex: "#1796B4")
 
         /// Semantic colors for transactions
         static let expense = SwiftUI.Color(hex: "#F25C5C")

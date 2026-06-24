@@ -5,6 +5,7 @@ import SwiftUI
 struct CountinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage(AppLanguage.storageKey) private var languageRawValue = AppLanguage.system.rawValue
+    @AppStorage("countin.onboardingCompleted") private var onboardingCompleted = false
     @State private var appState = AppState()
     @State private var auth = AuthCoordinator.shared
 
@@ -21,7 +22,11 @@ struct CountinApp: App {
                 case .signedOut:
                     SignInView()
                 case .signedIn:
-                    MainTabView()
+                    if onboardingCompleted {
+                        MainTabView()
+                    } else {
+                        OnboardingView()
+                    }
                 }
             }
             .environment(appState)

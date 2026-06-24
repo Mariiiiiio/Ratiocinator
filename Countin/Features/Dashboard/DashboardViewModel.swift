@@ -15,6 +15,9 @@ final class DashboardViewModel {
     var subscriptionMonthlyTotal: Double = 0
     var fixedIncomes: [FixedIncomeService.ActiveFixedIncome] = []
     var fixedIncomeMonthlyTotal: Double = 0
+    var loanReceivable: Double = 0
+    var loanPayable: Double = 0
+    var outstandingLoans: [Loan] = []
     var isLoading = false
     var error: String?
 
@@ -27,6 +30,8 @@ final class DashboardViewModel {
     private let budgetService = BudgetService.shared
     private let subscriptionService = SubscriptionService.shared
     private let fixedIncomeService = FixedIncomeService.shared
+    private let loanRepo = LoanRepository()
+    private let loanService = LoanService.shared
 
     /// Lookup map for resolving a transaction's category in views.
     var categoriesById: [String: Category] {
@@ -47,6 +52,8 @@ final class DashboardViewModel {
             async let subTotal = subscriptionService.currentMonthlyTotal()
             async let incomes  = fixedIncomeService.activeIncomes()
             async let incomeTotal = fixedIncomeService.currentMonthlyTotal()
+            async let loanSummary = loanService.summary()
+            async let loansOutstanding = loanRepo.findOutstanding()
 
             (monthlyExpenses, monthlyIncome, cumulativeSurplus, recentTransactions) = try await (expenses, income, surplus, recent)
             budgetProgresses = try await budgets
@@ -55,6 +62,10 @@ final class DashboardViewModel {
             subscriptionMonthlyTotal = try await subTotal
             fixedIncomes = try await incomes
             fixedIncomeMonthlyTotal = try await incomeTotal
+            let loans = try await loanSummary
+            loanReceivable = loans.receivable
+            loanPayable = loans.payable
+            outstandingLoans = try await loansOutstanding
         } catch {
             self.error = error.localizedDescription
         }

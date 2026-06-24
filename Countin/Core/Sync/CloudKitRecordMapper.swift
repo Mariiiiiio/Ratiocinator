@@ -10,6 +10,7 @@ enum CKRecordType {
     static let budget       = "Budget"
     static let subscription = "Subscription"
     static let fixedIncome  = "FixedIncome"
+    static let loan         = "Loan"
 }
 
 // MARK: - DBTransaction
@@ -278,6 +279,115 @@ extension FixedIncome: SyncableRecord {
             endedAt: record["endedAt"] as? Date,
             lastPostedAt: record["lastPostedAt"] as? Date,
             notes: record["notes"] as? String,
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+// MARK: - Account
+
+extension Account: SyncableRecord {
+    static var ckRecordType: String { CKRecordType.account }
+
+    var rowID: String { id }
+
+    func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
+        let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
+        let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
+        record["userId"]         = userId as CKRecordValue
+        record["bankCode"]       = bankCode as CKRecordValue
+        record["bankName"]       = bankName as CKRecordValue
+        record["accountType"]    = accountType.rawValue as CKRecordValue
+        record["currency"]       = currency as CKRecordValue
+        record["currentBalance"] = currentBalance as CKRecordValue
+        record["isActive"]       = (isActive ? 1 : 0) as CKRecordValue
+        record["sortOrder"]      = sortOrder as CKRecordValue
+        record["createdAt"]      = createdAt as CKRecordValue
+        record["updatedAt"]      = updatedAt as CKRecordValue
+        if let accountNumberMasked { record["accountNumberMasked"] = accountNumberMasked as CKRecordValue }
+        if let notes { record["notes"] = notes as CKRecordValue }
+        return record
+    }
+
+    static func fromCKRecord(_ record: CKRecord) throws -> Account {
+        guard let bankName = record["bankName"] as? String,
+              let accountTypeRaw = record["accountType"] as? String,
+              let accountType = AccountType(rawValue: accountTypeRaw),
+              let currency = record["currency"] as? String,
+              let currentBalance = record["currentBalance"] as? Double,
+              let createdAt = record["createdAt"] as? Date,
+              let updatedAt = record["updatedAt"] as? Date
+        else { throw CKMapperError.missingRequiredField(record: record.recordType) }
+
+        var account = Account(
+            id: record.recordID.recordName,
+            userId: (record["userId"] as? String) ?? Account.localUserId,
+            bankCode: (record["bankCode"] as? String) ?? "",
+            bankName: bankName,
+            accountNumberMasked: record["accountNumberMasked"] as? String,
+            accountType: accountType,
+            currency: currency,
+            currentBalance: currentBalance
+        )
+        account.isActive = ((record["isActive"] as? Int) ?? 1) == 1
+        account.sortOrder = (record["sortOrder"] as? Int) ?? 0
+        account.notes = record["notes"] as? String
+        account.createdAt = createdAt
+        account.updatedAt = updatedAt
+        return account
+    }
+}
+
+// MARK: - Loan
+
+extension Loan: SyncableRecord {
+    static var ckRecordType: String { CKRecordType.loan }
+
+    var rowID: String { id }
+
+    func toCKRecord(in zoneID: CKRecordZone.ID, existingRecordID: CKRecord.ID? = nil) -> CKRecord {
+        let recordID = existingRecordID ?? CKRecord.ID(recordName: id, zoneID: zoneID)
+        let record = CKRecord(recordType: Self.ckRecordType, recordID: recordID)
+        record["kind"]              = kind.rawValue as CKRecordValue
+        record["counterparty"]      = counterparty as CKRecordValue
+        record["principal"]         = principal as CKRecordValue
+        record["outstandingAmount"] = outstandingAmount as CKRecordValue
+        record["currency"]          = currency as CKRecordValue
+        record["loanDate"]          = loanDate as CKRecordValue
+        record["status"]            = status.rawValue as CKRecordValue
+        record["createdAt"]         = createdAt as CKRecordValue
+        record["updatedAt"]         = updatedAt as CKRecordValue
+        if let dueDate { record["dueDate"] = dueDate as CKRecordValue }
+        if let note { record["note"] = note as CKRecordValue }
+        return record
+    }
+
+    static func fromCKRecord(_ record: CKRecord) throws -> Loan {
+        guard let kindRaw = record["kind"] as? String,
+              let kind = Kind(rawValue: kindRaw),
+              let counterparty = record["counterparty"] as? String,
+              let principal = record["principal"] as? Double,
+              let outstandingAmount = record["outstandingAmount"] as? Double,
+              let currency = record["currency"] as? String,
+              let loanDate = record["loanDate"] as? Date,
+              let statusRaw = record["status"] as? String,
+              let status = Status(rawValue: statusRaw),
+              let createdAt = record["createdAt"] as? Date,
+              let updatedAt = record["updatedAt"] as? Date
+        else { throw CKMapperError.missingRequiredField(record: record.recordType) }
+
+        return Loan(
+            id: record.recordID.recordName,
+            kind: kind,
+            counterparty: counterparty,
+            principal: principal,
+            outstandingAmount: outstandingAmount,
+            currency: currency,
+            loanDate: loanDate,
+            dueDate: record["dueDate"] as? Date,
+            note: record["note"] as? String,
+            status: status,
             createdAt: createdAt,
             updatedAt: updatedAt
         )

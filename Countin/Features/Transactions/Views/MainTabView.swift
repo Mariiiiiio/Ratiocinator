@@ -11,32 +11,25 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var state = appState
 
-        TabView(selection: $state.selectedTab) {
-            DashboardView()
-                .tabItem {
-                    Label("總覽", systemImage: "chart.pie.fill")
-                }
-                .tag(AppState.Tab.dashboard)
+        VStack(spacing: 0) {
+            ModuleSwitcher(selection: $state.selectedModule)
+                .padding(.top, DesignTokens.Spacing.xs)
+                .padding(.bottom, DesignTokens.Spacing.xs)
 
-            NavigationStack {
-                TransactionListView()
+            ZStack {
+                switch state.selectedModule {
+                case .accounting:
+                    AccountingTabView()
+                        .tint(DesignTokens.Color.accent)
+                        .environment(\.moduleAccent, DesignTokens.Color.accent)
+                        .transition(.opacity)
+                case .finance:
+                    FinanceTabView()
+                        .tint(DesignTokens.Color.financeAccent)
+                        .environment(\.moduleAccent, DesignTokens.Color.financeAccent)
+                        .transition(.opacity)
+                }
             }
-            .tabItem {
-                Label("交易", systemImage: "list.bullet.rectangle")
-            }
-            .tag(AppState.Tab.transactions)
-
-            AnalyticsView()
-                .tabItem {
-                    Label("分析", systemImage: "chart.bar.xaxis")
-                }
-                .tag(AppState.Tab.analytics)
-
-            SettingsView()
-                .tabItem {
-                    Label("設定", systemImage: "gear")
-                }
-            .tag(AppState.Tab.settings)
         }
         .onAppear {
             presentPendingShortcutMenuIfNeeded()
@@ -74,7 +67,10 @@ struct MainTabView: View {
                 },
                 onBudgets: { activeSheet = .budgets },
                 onSubscriptions: { activeSheet = .subscriptions },
-                onFixedIncomes: { activeSheet = .fixedIncomes }
+                onFixedIncomes: { activeSheet = .fixedIncomes },
+                onLoans: { activeSheet = .loans },
+                onBalanceAdjustment: { activeSheet = .balanceAdjustment },
+                onTransfer: { activeSheet = .transfer }
             )
         case .addExpense:
             AddTransactionView(initialType: .expense) { _ in }
@@ -86,6 +82,12 @@ struct MainTabView: View {
             NavigationStack { SubscriptionListView() }
         case .fixedIncomes:
             NavigationStack { FixedIncomeListView() }
+        case .loans:
+            NavigationStack { LoanListView() }
+        case .balanceAdjustment:
+            BalanceAdjustmentView()
+        case .transfer:
+            InternalTransferView()
         }
     }
 
@@ -142,6 +144,57 @@ private enum ShortcutSheet: String, Identifiable {
     case budgets
     case subscriptions
     case fixedIncomes
+    case loans
+    case balanceAdjustment
+    case transfer
 
     var id: String { rawValue }
+}
+
+// MARK: - 記帳 module tabs
+
+private struct AccountingTabView: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var state = appState
+        TabView(selection: $state.selectedTab) {
+            DashboardView()
+                .tabItem { Label("總覽", systemImage: "chart.pie.fill") }
+                .tag(AppState.Tab.dashboard)
+
+            NavigationStack { TransactionListView() }
+                .tabItem { Label("交易", systemImage: "list.bullet.rectangle") }
+                .tag(AppState.Tab.transactions)
+
+            AnalyticsView()
+                .tabItem { Label("分析", systemImage: "chart.bar.xaxis") }
+                .tag(AppState.Tab.analytics)
+
+            SettingsView()
+                .tabItem { Label("設定", systemImage: "gear") }
+                .tag(AppState.Tab.settings)
+        }
+        .moduleBackground(DesignTokens.Color.accent)
+    }
+}
+
+// MARK: - 理財 module tabs
+
+private struct FinanceTabView: View {
+    private enum FinanceTab { case overview, investments }
+    @State private var tab: FinanceTab = .overview
+
+    var body: some View {
+        TabView(selection: $tab) {
+            WealthOverviewView()
+                .tabItem { Label("資產總覽", systemImage: "chart.pie") }
+                .tag(FinanceTab.overview)
+
+            InvestmentsView()
+                .tabItem { Label("投資", systemImage: "chart.line.uptrend.xyaxis") }
+                .tag(FinanceTab.investments)
+        }
+        .moduleBackground(DesignTokens.Color.financeAccent)
+    }
 }

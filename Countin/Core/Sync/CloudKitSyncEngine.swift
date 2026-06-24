@@ -32,6 +32,20 @@ final class CloudKitSyncEngine {
     ///
     /// Keeping this as a static constant (vs. runtime-detected) avoids brittle
     /// entitlement-introspection on iOS where SecTask APIs are unavailable.
+    ///
+    /// // ponytail debt — BEFORE flipping this to `true`, fix these latent sync
+    /// defects (dormant today, all confirmed by the M3 hardening review):
+    ///   1. applyRemoteChanges()/pull(): a per-record FK failure is swallowed yet
+    ///      the change token still advances → that record is lost forever. Only
+    ///      advance the token when every record applied (or two-pass parent→child).
+    ///   2. enqueueUpsert(): the syncStatus='pendingPush' UPDATE and the syncQueue
+    ///      insert are two separate writes — a crash between them orphans the row.
+    ///      Wrap both in one transaction, or reconcile orphans in drainQueue.
+    ///   3. holdings/investmentTrades have sync metadata columns but NO RecordType
+    ///      /mapper/enqueue wiring → they'd never round-trip (portfolio lost on a
+    ///      fresh device). Wire them (RecordType, CKRecordType, mapper, buildRecord,
+    ///      applyRemoteChanges, tableName, deleteIfExists, repo enqueue) or drop
+    ///      the columns.
     static let isCloudKitAvailable: Bool = false
 
     private let container: CKContainer?
@@ -345,8 +359,22 @@ final class CloudKitSyncEngine {
             guard let row else { return nil }
             let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "fixedIncomes", rowId: item.rowId)
             return row.toCKRecord(in: zoneID, existingRecordID: existingID)
-        case .account, .card:
-            // Account/Card mappers wired in Phase 3 once manual UI populates them.
+        case .loan:
+            let row: Loan? = try await dbManager.pool.read { db in
+                try Loan.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "loans", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .account:
+            let row: Account? = try await dbManager.pool.read { db in
+                try Account.fetchOne(db, key: item.rowId)
+            }
+            guard let row else { return nil }
+            let existingID: CKRecord.ID? = try await loadExistingRecordID(table: "accounts", rowId: item.rowId)
+            return row.toCKRecord(in: zoneID, existingRecordID: existingID)
+        case .card:
+            // Card mapper wired once manual UI populates cards.
             return nil
         }
     }
@@ -420,6 +448,12 @@ final class CloudKitSyncEngine {
                 case CKRecordType.fixedIncome:
                     let model = try FixedIncome.fromCKRecord(record)
                     try await upsert(model, table: "fixedIncomes", changeTag: record.recordChangeTag)
+                case CKRecordType.loan:
+                    let model = try Loan.fromCKRecord(record)
+                    try await upsert(model, table: "loans", changeTag: record.recordChangeTag)
+                case CKRecordType.account:
+                    let model = try Account.fromCKRecord(record)
+                    try await upsert(model, table: "accounts", changeTag: record.recordChangeTag)
                 default:
                     AppLogger.app.warning("Unknown CK record type: \(record.recordType)")
                 }
@@ -457,7 +491,7 @@ final class CloudKitSyncEngine {
 
     private func deleteIfExists(rowId: String) async throws {
         try await dbManager.pool.write { db in
-            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions", "fixedIncomes"] {
+            for table in ["transactions", "categories", "accounts", "cards", "budgets", "subscriptions", "fixedIncomes", "loans"] {
                 try db.execute(
                     sql: "DELETE FROM \(table) WHERE id = ?",
                     arguments: [rowId]
@@ -475,6 +509,7 @@ final class CloudKitSyncEngine {
         case CKRecordType.budget:       return "budgets"
         case CKRecordType.subscription: return "subscriptions"
         case CKRecordType.fixedIncome:  return "fixedIncomes"
+        case CKRecordType.loan:         return "loans"
         default:                        return nil
         }
     }

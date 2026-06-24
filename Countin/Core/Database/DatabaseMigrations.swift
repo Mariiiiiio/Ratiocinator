@@ -58,7 +58,175 @@ enum DatabaseMigrations {
             try Self.addMonthlyReportsTable(db)
         }
 
+        migrator.registerMigration("v13_loans") { db in
+            try Self.addLoansTable(db)
+        }
+
+        migrator.registerMigration("v14_adjustment_category") { db in
+            try Self.seedAdjustmentCategory(db)
+        }
+
+        migrator.registerMigration("v15_accounts_drop_userid_fk") { db in
+            try Self.rebuildAccountsDropUserIdFK(db)
+        }
+
+        migrator.registerMigration("v16_reclassify_adjustments") { db in
+            // Existing 帳務校正 rows were posted as income/expense and polluted the
+            // monthly cash-flow / analytics. Reclassify them to the dedicated
+            // `balanceAdjustment` type (direction already credit/debit), which the
+            // balance math counts but spending analysis excludes. Net is preserved.
+            try db.execute(sql: """
+                UPDATE transactions SET type = 'balanceAdjustment'
+                WHERE categoryId = 'cat_adjustment'
+            """)
+        }
+
+        migrator.registerMigration("v17_investments") { db in
+            try Self.addInvestmentTables(db)
+        }
+
         try migrator.migrate(writer)
+    }
+
+    // MARK: - V15: Make `accounts` writable again (我的錢包)
+
+    /// `accounts.userId` had a FK to `users`, but v2 dropped that table — so any
+    /// INSERT into accounts fails the FK check. SQLite can't ALTER DROP
+    /// CONSTRAINT, so we rebuild the table without the FK (userId kept as a plain
+    /// column defaulting to 'local' for this single-user app). Mirrors the v4
+    /// transactions rebuild. No rows exist yet, but the copy is kept for safety.
+    /// // ponytail: single-user 'local' userId; real identity only when multi-user/cloud matters
+    private static func rebuildAccountsDropUserIdFK(_ db: Database) throws {
+        try db.execute(sql: "PRAGMA defer_foreign_keys = 1")
+
+        try db.execute(sql: """
+            CREATE TABLE accounts_new (
+              id TEXT PRIMARY KEY NOT NULL,
+              userId TEXT NOT NULL DEFAULT 'local',
+              bankCode TEXT NOT NULL,
+              bankName TEXT NOT NULL,
+              accountNumberEncrypted BLOB,
+              accountNumberNonce BLOB,
+              accountNumberMasked TEXT,
+              accountType TEXT NOT NULL,
+              currency TEXT NOT NULL DEFAULT 'TWD',
+              currentBalance REAL NOT NULL DEFAULT 0,
+              isActive BOOLEAN NOT NULL DEFAULT 1,
+              sortOrder INTEGER NOT NULL DEFAULT 0,
+              notes TEXT,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              cloudKitRecordID TEXT,
+              cloudKitChangeTag TEXT,
+              lastSyncedAt DATETIME,
+              syncStatus TEXT NOT NULL DEFAULT 'local'
+            )
+        """)
+
+        try db.execute(sql: """
+            INSERT INTO accounts_new
+            SELECT id, userId, bankCode, bankName, accountNumberEncrypted,
+                   accountNumberNonce, accountNumberMasked, accountType, currency,
+                   currentBalance, isActive, sortOrder, notes, createdAt, updatedAt,
+                   cloudKitRecordID, cloudKitChangeTag, lastSyncedAt, syncStatus
+            FROM accounts
+        """)
+
+        try db.execute(sql: "DROP TABLE accounts")
+        try db.execute(sql: "ALTER TABLE accounts_new RENAME TO accounts")
+        try db.create(index: "accounts_userId", on: "accounts", columns: ["userId"])
+        try db.create(index: "accounts_syncStatus", on: "accounts", columns: ["syncStatus"])
+    }
+
+    // MARK: - V13: Loans (借還款 — lending / borrowing)
+
+    /// Standalone ledger for money the user lent out (`kind = 'lend'`, a
+    /// receivable) or borrowed (`kind = 'borrow'`, a payable). Loans do not post
+    /// income/expense transactions; `outstandingAmount` is decremented as the
+    /// user records repayments. Carries the standard CloudKit metadata columns.
+    private static func addLoansTable(_ db: Database) throws {
+        try db.create(table: "loans") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("kind", .text).notNull()                  // lend | borrow
+            t.column("counterparty", .text).notNull()
+            t.column("principal", .double).notNull()
+            t.column("outstandingAmount", .double).notNull()
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("loanDate", .datetime).notNull()
+            t.column("dueDate", .datetime)
+            t.column("note", .text)
+            t.column("status", .text).notNull().defaults(to: "outstanding")  // outstanding | settled
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        try db.create(index: "loans_status", on: "loans", columns: ["status"])
+        try db.create(index: "loans_kind_status", on: "loans", columns: ["kind", "status"])
+        try db.create(index: "loans_syncStatus", on: "loans", columns: ["syncStatus"])
+    }
+
+    // MARK: - V17: Investments (持倉 + 交易)
+
+    /// `holdings` = one row per tracked instrument with a manually-maintained
+    /// `currentPrice`. `investmentTrades` = the buy/sell history (source of truth
+    /// for position size, cost basis and P&L). CloudKit metadata columns are
+    /// present for forward-compat, but the repos don't enqueue yet (sync off).
+    private static func addInvestmentTables(_ db: Database) throws {
+        try db.create(table: "holdings") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("symbol", .text).notNull()
+            t.column("name", .text).notNull()
+            t.column("assetType", .text).notNull()   // stock | etf | fund | crypto | other
+            t.column("currentPrice", .double).notNull().defaults(to: 0)
+            t.column("currency", .text).notNull().defaults(to: "TWD")
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        try db.create(index: "holdings_symbol", on: "holdings", columns: ["symbol"])
+
+        try db.create(table: "investmentTrades") { t in
+            t.primaryKey("id", .text).notNull()
+            t.column("holdingId", .text).notNull().references("holdings", onDelete: .cascade)
+            t.column("side", .text).notNull()        // buy | sell
+            t.column("quantity", .double).notNull()
+            t.column("price", .double).notNull()
+            t.column("fee", .double).notNull().defaults(to: 0)
+            t.column("tradeDate", .datetime).notNull()
+            t.column("note", .text)
+            t.column("createdAt", .datetime).notNull()
+            t.column("updatedAt", .datetime).notNull()
+            t.column("cloudKitRecordID", .text)
+            t.column("cloudKitChangeTag", .text)
+            t.column("lastSyncedAt", .datetime)
+            t.column("syncStatus", .text).notNull().defaults(to: "local")
+        }
+        try db.create(index: "investmentTrades_holding", on: "investmentTrades", columns: ["holdingId"])
+        try db.create(index: "investmentTrades_date", on: "investmentTrades", columns: ["tradeDate"])
+    }
+
+    // MARK: - V14: 帳務校正 category
+
+    /// A dedicated system category for balance-adjustment entries. Its
+    /// `transactionType` is the custom value "adjustment" so it never shows in
+    /// the normal expense/income category pickers (which filter on
+    /// "expense"/"income"), while adjustment transactions still reference it for
+    /// traceability in reports and analytics.
+    private static func seedAdjustmentCategory(_ db: Database) throws {
+        try db.execute(
+            sql: """
+                INSERT OR IGNORE INTO categories
+                (id, name, icon, colorHex, transactionType, isSystem, sortOrder, createdAt)
+                VALUES ('cat_adjustment', '帳務校正', 'equal.circle.fill', '#7F8C8D', 'adjustment', 1, 80, ?)
+            """,
+            arguments: [Date()]
+        )
     }
 
     // MARK: - V2: Strip auto-capture tables (Phase 1 of manual pivot)

@@ -7,6 +7,7 @@ struct TransactionListView: View {
     @State private var pendingDelete: DBTransaction?
     @State private var duplicateSeed: DBTransaction?
     @State private var editTarget: DBTransaction?
+    @State private var showAddSheet = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -45,7 +46,17 @@ struct TransactionListView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            addButton
+                .padding(.trailing, DesignTokens.Spacing.xl)
+                .padding(.bottom, DesignTokens.Spacing.xl)
+        }
         .animation(DesignTokens.Motion.spring, value: pendingDelete?.id)
+        .sheet(isPresented: $showAddSheet) {
+            AddTransactionView { saved in
+                if saved != nil { Task { await vm.refresh() } }
+            }
+        }
         .sheet(item: $duplicateSeed) { seed in
             AddTransactionView(editing: nil) { saved in
                 if saved != nil { Task { await vm.refresh() } }
@@ -63,6 +74,29 @@ struct TransactionListView: View {
                 if saved != nil { Task { await vm.refresh() } }
             }
         }
+    }
+
+    private var addButton: some View {
+        Button {
+            HapticFeedback.soft.play()
+            showAddSheet = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(
+                    Circle()
+                        .fill(DesignTokens.Color.accent)
+                        .shadow(
+                            color: DesignTokens.Shadow.elevated.color,
+                            radius: DesignTokens.Shadow.elevated.radius,
+                            y: DesignTokens.Shadow.elevated.y
+                        )
+                )
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(Text("新增交易"))
     }
 
     private var filterMenu: some View {
@@ -145,7 +179,7 @@ struct TransactionListView: View {
             ContentUnavailableView(
                 "尚無交易記錄",
                 systemImage: "tray",
-                description: Text("從總覽頁的 + 按鈕新增第一筆交易")
+                description: Text("點右下角 + 新增第一筆交易")
             )
         } else {
             List {
@@ -193,6 +227,7 @@ struct TransactionListView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
         }
     }
 
@@ -339,6 +374,16 @@ struct TransactionRowView: View {
     }
 
     private var amountColor: Color {
+        // 帳務校正 is a balance correction, not income/expense — show it neutrally
+        // so it doesn't read as spending/earning in the list (it's excluded from
+        // the income/expense totals).
+        if transaction.type == .balanceAdjustment { return DesignTokens.Color.textSecondary }
+        // 內部轉帳（記帳↔理財）moves money between wallets — neutral blue, not income/expense.
+        if transaction.type == .internalTransfer
+            || transaction.type == .investmentDeposit
+            || transaction.type == .investmentWithdraw {
+            return DesignTokens.Color.transfer
+        }
         switch transaction.direction {
         case .credit: return DesignTokens.Color.income
         case .debit:  return DesignTokens.Color.expense
