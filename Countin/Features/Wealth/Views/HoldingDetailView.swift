@@ -10,6 +10,7 @@ struct HoldingDetailView: View {
 
     @State private var trades: [InvestmentTrade] = []
     @State private var currentPrice: Double = 0
+    @State private var didInitPrice = false
     @State private var showAddTrade = false
     @State private var error: String?
 
@@ -133,11 +134,13 @@ struct HoldingDetailView: View {
     // MARK: - Actions
 
     private func load() async {
-        currentPrice = currentPrice == 0 ? holding.currentPrice : currentPrice
         do {
             trades = try await tradeRepo.findForHolding(holding.id)
-            if let fresh = try await holdingRepo.findById(holding.id) {
+            // Initialise the editable price once; don't clobber an in-progress
+            // edit when a reload fires (e.g. after recording a trade).
+            if !didInitPrice, let fresh = try await holdingRepo.findById(holding.id) {
                 currentPrice = fresh.currentPrice
+                didInitPrice = true
             }
         } catch { self.error = error.localizedDescription }
     }
