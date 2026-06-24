@@ -16,6 +16,9 @@ struct ModuleSwitcher: View {
         .padding(3)
         .background(Capsule().fill(DesignTokens.Color.surfaceElevated))
         .frame(maxWidth: 280)
+        // Compact control: cap Dynamic Type like a native segmented control so
+        // it stays a usable pill at accessibility text sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func segment(_ module: AppState.Module, label: String, icon: String) -> some View {

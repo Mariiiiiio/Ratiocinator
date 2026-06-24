@@ -79,6 +79,7 @@ struct DashboardView: View {
 
 private struct CashFlowSummaryCard: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let income: Double
     let expenses: Double
@@ -110,10 +111,7 @@ private struct CashFlowSummaryCard: View {
                 .foregroundStyle(cumulativeSurplus >= 0 ? DesignTokens.Color.textPrimary : DesignTokens.Color.expense)
                 .contentTransition(.numericText())
 
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                metric(title: locale.countinUsesEnglish ? "Income" : "本月收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
-                metric(title: locale.countinUsesEnglish ? "Expenses" : "本月支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
-            }
+            metricsRow
 
             Divider()
 
@@ -130,6 +128,21 @@ private struct CashFlowSummaryCard: View {
         .cardStyle()
     }
 
+    // Side-by-side normally; stacked at accessibility text sizes so the amounts
+    // aren't truncated in two narrow columns.
+    @ViewBuilder private var metricsRow: some View {
+        if dynamicTypeSize >= .accessibility1 {
+            VStack(spacing: DesignTokens.Spacing.sm) { incomeExpenseChips }
+        } else {
+            HStack(spacing: DesignTokens.Spacing.sm) { incomeExpenseChips }
+        }
+    }
+
+    @ViewBuilder private var incomeExpenseChips: some View {
+        metric(title: locale.countinUsesEnglish ? "Income" : "本月收入", value: income, color: DesignTokens.Color.income, icon: "arrow.down.circle")
+        metric(title: locale.countinUsesEnglish ? "Expenses" : "本月支出", value: expenses, color: DesignTokens.Color.expense, icon: "arrow.up.circle")
+    }
+
     private func metric(title: String, value: Double, color: Color, icon: String) -> some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Image(systemName: icon)
@@ -144,7 +157,7 @@ private struct CashFlowSummaryCard: View {
                 Text(String.privateAmount(value.twdString(locale: locale), hidden: hideAmounts))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.5)
             }
             Spacer(minLength: 0)
         }
