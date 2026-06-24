@@ -11,25 +11,25 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var state = appState
 
-        ZStack {
-            switch state.selectedModule {
-            case .accounting:
-                AccountingTabView()
-                    .tint(DesignTokens.Color.accent)
-                    .environment(\.moduleAccent, DesignTokens.Color.accent)
-                    .transition(.opacity)
-            case .finance:
-                FinanceTabView()
-                    .tint(DesignTokens.Color.financeAccent)
-                    .environment(\.moduleAccent, DesignTokens.Color.financeAccent)
-                    .transition(.opacity)
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
+        VStack(spacing: 0) {
             ModuleSwitcher(selection: $state.selectedModule)
-                .padding(.vertical, DesignTokens.Spacing.xs)
-                .frame(maxWidth: .infinity)
-                .background(DesignTokens.Color.surfaceBackground)
+                .padding(.top, DesignTokens.Spacing.xs)
+                .padding(.bottom, DesignTokens.Spacing.xs)
+
+            ZStack {
+                switch state.selectedModule {
+                case .accounting:
+                    AccountingTabView()
+                        .tint(DesignTokens.Color.accent)
+                        .environment(\.moduleAccent, DesignTokens.Color.accent)
+                        .transition(.opacity)
+                case .finance:
+                    FinanceTabView()
+                        .tint(DesignTokens.Color.financeAccent)
+                        .environment(\.moduleAccent, DesignTokens.Color.financeAccent)
+                        .transition(.opacity)
+                }
+            }
         }
         .onAppear {
             presentPendingShortcutMenuIfNeeded()

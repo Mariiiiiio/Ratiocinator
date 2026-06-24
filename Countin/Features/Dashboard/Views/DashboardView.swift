@@ -53,7 +53,7 @@ struct DashboardView: View {
                 .padding(.vertical, DesignTokens.Spacing.lg)
             }
             .navigationTitle("總覽")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .refreshable { await vm.load() }
             .task { await vm.load() }
             .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in

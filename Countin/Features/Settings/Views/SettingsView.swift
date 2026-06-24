@@ -64,6 +64,7 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .navigationTitle("設定")
+            .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showBalanceAdjustment) {
                 BalanceAdjustmentView()
             }

@@ -25,6 +25,7 @@ struct WealthOverviewView: View {
                 .padding(DesignTokens.Spacing.lg)
             }
             .navigationTitle("資產總覽")
+            .navigationBarTitleDisplayMode(.inline)
             .task { await reload() }
             .refreshable { await reload() }
             .onReceive(NotificationCenter.default.publisher(for: .countinTransactionsChanged)) { _ in Task { await reload() } }

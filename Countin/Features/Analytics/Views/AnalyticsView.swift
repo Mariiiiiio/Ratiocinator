@@ -61,6 +61,7 @@ struct AnalyticsView: View {
                 .padding(.bottom, DesignTokens.Spacing.xl)
             }
             .navigationTitle("分析")
+            .navigationBarTitleDisplayMode(.inline)
             .refreshable { await vm.load() }
             .task(id: vm.range) { await vm.load() }
         }

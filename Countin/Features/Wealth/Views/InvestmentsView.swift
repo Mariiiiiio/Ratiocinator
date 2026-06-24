@@ -41,6 +41,7 @@ struct InvestmentsView: View {
                 }
             }
             .navigationTitle("投資")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showTradeLog = true } label: { Image(systemName: "list.bullet.rectangle") }
