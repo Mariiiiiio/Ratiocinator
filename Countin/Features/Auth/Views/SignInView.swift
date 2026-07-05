@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Welcome / sign-in screen.
-/// Three paths: Email (login + register), Google, or anonymous "先逛逛".
+/// Two paths: Email (login + register) or Google. The anonymous "先逛逛"
+/// entry was removed 2026-07 — accounts are required.
 struct SignInView: View {
     @State private var auth = AuthCoordinator.shared
     @State private var mode: Mode = .signIn
@@ -33,7 +34,6 @@ struct SignInView: View {
                 }
                 orDivider
                 googleButton
-                anonymousButton
                 privacyFootnote
             }
             .padding(.horizontal, DesignTokens.Spacing.xl)
@@ -153,23 +153,6 @@ struct SignInView: View {
             )
         }
         .disabled(isSubmitting)
-    }
-
-    private var anonymousButton: some View {
-        Button {
-            Task {
-                isSubmitting = true
-                defer { isSubmitting = false }
-                await auth.signInAnonymously()
-            }
-        } label: {
-            Text("先逛逛（之後再連結帳號）")
-                .font(.subheadline)
-                .foregroundStyle(DesignTokens.Color.textSecondary)
-                .underline()
-        }
-        .disabled(isSubmitting)
-        .padding(.top, DesignTokens.Spacing.sm)
     }
 
     private var privacyFootnote: some View {

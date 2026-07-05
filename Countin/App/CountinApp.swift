@@ -5,6 +5,7 @@ import SwiftUI
 struct CountinApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage(AppLanguage.storageKey) private var languageRawValue = AppLanguage.system.rawValue
+    @AppStorage(AppCurrency.storageKey) private var currencyRawValue = AppCurrency.twd.rawValue
     @AppStorage("countin.onboardingCompleted") private var onboardingCompleted = false
     @State private var appState = AppState()
     @State private var auth = AuthCoordinator.shared
@@ -13,22 +14,47 @@ struct CountinApp: App {
         AppLanguage(rawValue: languageRawValue) ?? .system
     }
 
+    #if DEBUG
+    /// `simctl launch booted com.countin.app -countinSkipAuth` bypasses Firebase
+    /// auth for local UI testing (no network, no credentials). DEBUG-only.
+    private let debugSkipAuth = ProcessInfo.processInfo.arguments.contains("-countinSkipAuth")
+    #endif
+
+    private var isAuthBypassed: Bool {
+        #if DEBUG
+        return debugSkipAuth
+        #else
+        return false
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            Group {
-                switch auth.session {
-                case .unknown:
-                    BootstrapView()
-                case .signedOut:
-                    SignInView()
-                case .signedIn:
+            AppLockGate {
+                if isAuthBypassed {
                     if onboardingCompleted {
                         MainTabView()
                     } else {
                         OnboardingView()
                     }
+                } else {
+                    switch auth.session {
+                    case .unknown:
+                        BootstrapView()
+                    case .signedOut:
+                        SignInView()
+                    case .signedIn:
+                        if onboardingCompleted {
+                            MainTabView()
+                        } else {
+                            OnboardingView()
+                        }
+                    }
                 }
             }
+            // Rebuild on currency change so every amount re-formats. Tab/module
+            // selection lives in appState (@State here) and survives the rebuild.
+            .id(currencyRawValue)
             .environment(appState)
             .applyLocale(appLanguage.locale)
             .task {
@@ -40,6 +66,10 @@ struct CountinApp: App {
                 await auth.bootstrap()
             }
             .onOpenURL { url in
+                if url.scheme == "countin", url.host == "add" {
+                    appState.pendingQuickAdd = true
+                    return
+                }
                 FirebaseAuthService.shared.handleGoogleURL(url)
             }
         }

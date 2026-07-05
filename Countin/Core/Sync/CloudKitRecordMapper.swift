@@ -45,6 +45,8 @@ extension DBTransaction: SyncableRecord {
         if let parsingTier { record["parsingTier"] = parsingTier.rawValue as CKRecordValue }
         if let pairedTransferId { record["pairedTransferId"] = pairedTransferId as CKRecordValue }
         if let tagsJson { record["tagsJson"] = tagsJson as CKRecordValue }
+        if let originalAmount { record["originalAmount"] = originalAmount as CKRecordValue }
+        if let originalCurrency { record["originalCurrency"] = originalCurrency as CKRecordValue }
         return record
     }
 
@@ -82,6 +84,8 @@ extension DBTransaction: SyncableRecord {
         tx.isManuallyEdited = ((record["isManuallyEdited"] as? Int) ?? 0) == 1
         tx.pairedTransferId = record["pairedTransferId"] as? String
         tx.tagsJson = record["tagsJson"] as? String
+        tx.originalAmount = record["originalAmount"] as? Double
+        tx.originalCurrency = record["originalCurrency"] as? String
         if let createdAt = record["createdAt"] as? Date { tx.createdAt = createdAt }
         if let updatedAt = record["updatedAt"] as? Date { tx.updatedAt = updatedAt }
         return tx
@@ -142,6 +146,7 @@ extension Budget: SyncableRecord {
         record["resetDayOfMonth"] = resetDayOfMonth as CKRecordValue
         record["resetHour"]       = resetHour as CKRecordValue
         record["resetMinute"]     = resetMinute as CKRecordValue
+        record["carryoverEnabled"] = (carryoverEnabled ? 1 : 0) as CKRecordValue
         record["createdAt"]       = createdAt as CKRecordValue
         record["updatedAt"]       = updatedAt as CKRecordValue
         if let categoryId { record["categoryId"] = categoryId as CKRecordValue }
@@ -161,6 +166,7 @@ extension Budget: SyncableRecord {
             resetDayOfMonth: (record["resetDayOfMonth"] as? Int) ?? 1,
             resetHour: (record["resetHour"] as? Int) ?? 0,
             resetMinute: (record["resetMinute"] as? Int) ?? 0,
+            carryoverEnabled: ((record["carryoverEnabled"] as? Int) ?? 0) == 1,
             createdAt: createdAt,
             updatedAt: updatedAt
         )

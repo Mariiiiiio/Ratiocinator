@@ -8,6 +8,8 @@ struct SpendingTrendChart: View {
 
     let daily: [AnalyticsService.DailyTotal]
     let timeRangeName: String
+    var tint: Color = DesignTokens.Color.expense
+    var isIncome: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -16,14 +18,16 @@ struct SpendingTrendChart: View {
                     .font(.headline)
                 Spacer()
                 if !daily.isEmpty {
-                    Text(locale.countinUsesEnglish ? "\(daily.count) spending days" : "\(daily.count) 天有支出")
+                    Text(locale.countinUsesEnglish
+                         ? "\(daily.count) \(isIncome ? "income" : "spending") days"
+                         : "\(daily.count) 天有\(isIncome ? "收入" : "支出")")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Color.textSecondary)
                 }
             }
 
             if daily.isEmpty {
-                Text("此區間尚無支出")
+                Text(isIncome ? "此區間尚無收入" : "此區間尚無支出")
                     .font(.subheadline)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
@@ -33,7 +37,7 @@ struct SpendingTrendChart: View {
                         x: .value("Date", entry.day, unit: .day),
                         y: .value("Amount", entry.total)
                     )
-                    .foregroundStyle(DesignTokens.Color.expense.gradient)
+                    .foregroundStyle(tint.gradient)
                     .cornerRadius(3)
                 }
                 .frame(height: 140)

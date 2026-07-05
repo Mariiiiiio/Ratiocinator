@@ -110,6 +110,11 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
     var items: String?          // free-text list of purchased items (商品)
     var bankCode: String?
     var cardLast4: String?
+    // Foreign-currency entries: `amount` is always the TWD-converted value
+    // (keeps every aggregation in one currency); the original entry is kept
+    // here for display (e.g. ¥1,200 → NT$260).
+    var originalAmount: Double?
+    var originalCurrency: String?
     var createdAt: Date
     var updatedAt: Date
 
@@ -123,6 +128,13 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
             else { return [] }
             return array
         }
+        set {
+            if newValue.isEmpty {
+                tagsJson = nil
+            } else if let data = try? JSONEncoder().encode(newValue) {
+                tagsJson = String(data: data, encoding: .utf8)
+            }
+        }
     }
 
     var displayAmount: String {
@@ -132,6 +144,12 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
     func displayAmount(locale: Locale) -> String {
         let prefix = direction == .debit ? "-" : "+"
         return "\(prefix)\(amount.twdString(locale: locale))"
+    }
+
+    /// "¥1,200"-style original-currency label for foreign entries; nil for TWD.
+    var originalAmountLabel: String? {
+        guard let originalAmount, let originalCurrency, originalCurrency != "TWD" else { return nil }
+        return originalAmount.money(originalCurrency, locale: AppLanguage.currentLocale)
     }
 
     init(
@@ -174,6 +192,8 @@ struct DBTransaction: Codable, FetchableRecord, PersistableRecord, Identifiable,
         self.contentHash = contentHash
         self.bankCode = bankCode
         self.cardLast4 = cardLast4
+        self.originalAmount = nil
+        self.originalCurrency = nil
         let now = Date()
         self.createdAt = now
         self.updatedAt = now

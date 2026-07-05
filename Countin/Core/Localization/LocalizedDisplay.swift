@@ -75,7 +75,9 @@ extension Subscription.Cycle {
     func displayName(locale: Locale) -> String {
         guard locale.countinUsesEnglish else { return displayName }
         switch self {
+        case .weekly: return "Weekly"
         case .monthly: return "Monthly"
+        case .quarterly: return "Quarterly"
         case .yearly: return "Yearly"
         }
     }

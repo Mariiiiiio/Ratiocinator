@@ -50,27 +50,38 @@ struct BudgetProgressBar: View {
             }
             .frame(height: compact ? 6 : 8)
 
-            if !compact {
-                HStack {
-                    Text(progress.spent.twdString(locale: locale))
-                        .font(.caption)
-                        .foregroundStyle(color)
-                    Text(" / ")
-                        .font(.caption)
+            // Amounts: 花費 / 目標, plus 超出 (over) or 剩 (remaining). Shown in
+            // both compact (dashboard) and full (list) layouts.
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Text(progress.spent.twdString(locale: locale))
+                    .foregroundStyle(color)
+                Text(locale.countinUsesEnglish
+                     ? "of \(progress.effectiveLimit.twdString(locale: locale))"
+                     : "/ 目標 \(progress.effectiveLimit.twdString(locale: locale))")
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                if progress.budget.carryoverEnabled, abs(progress.carryover) >= 1 {
+                    Text(locale.countinUsesEnglish
+                         ? "(incl. carryover \(progress.carryover > 0 ? "+" : "−")\(abs(progress.carryover).twdString(locale: locale)))"
+                         : "(含結轉 \(progress.carryover > 0 ? "+" : "−")\(abs(progress.carryover).twdString(locale: locale)))")
                         .foregroundStyle(DesignTokens.Color.textTertiary)
-                    Text(progress.budget.monthlyAmount.twdString(locale: locale))
-                        .font(.caption)
-                        .foregroundStyle(DesignTokens.Color.textSecondary)
-                    Spacer()
-                    if progress.isOverBudget {
-                        Text(locale.countinUsesEnglish
-                             ? "Over by \((progress.spent - progress.budget.monthlyAmount).twdString(locale: locale))"
-                             : "超支 \((progress.spent - progress.budget.monthlyAmount).twdString(locale: locale))")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(DesignTokens.Color.expense)
-                    }
+                }
+                Spacer()
+                if progress.isOverBudget {
+                    Text(locale.countinUsesEnglish
+                         ? "Over \((progress.spent - progress.effectiveLimit).twdString(locale: locale))"
+                         : "超出 \((progress.spent - progress.effectiveLimit).twdString(locale: locale))")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(DesignTokens.Color.expense)
+                } else {
+                    Text(locale.countinUsesEnglish
+                         ? "\((progress.effectiveLimit - progress.spent).twdString(locale: locale)) left"
+                         : "剩 \((progress.effectiveLimit - progress.spent).twdString(locale: locale))")
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
                 }
             }
+            .font(compact ? .caption2 : .caption)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
     }
 }

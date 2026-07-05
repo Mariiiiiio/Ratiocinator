@@ -10,7 +10,19 @@ final class AnalyticsService: @unchecked Sendable {
     static let shared = AnalyticsService()
 
     private let db: DatabaseManager
-    private static let expenseTypes = ["expense", "creditCardCharge", "fee"]
+
+    /// Which side of the ledger to aggregate. All queries default to expenses;
+    /// pass .income for the income view of the analytics screen.
+    enum Scope: String, Sendable, CaseIterable, Identifiable {
+        case expense, income
+        var id: String { rawValue }
+        var types: [String] {
+            switch self {
+            case .expense: return ["expense", "creditCardCharge", "fee"]
+            case .income:  return ["income", "refund"]
+            }
+        }
+    }
 
     init(db: DatabaseManager = .shared) {
         self.db = db
@@ -19,10 +31,10 @@ final class AnalyticsService: @unchecked Sendable {
     // MARK: - Total spending
 
     /// Sum of all expense transactions (expense + creditCardCharge + fee) within the range.
-    func totalSpending(in range: AnalyticsTimeRange) async throws -> Double {
+    func totalSpending(in range: AnalyticsTimeRange, scope: Scope = .expense) async throws -> Double {
         try await db.read { db in
-            let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            var args: [DatabaseValueConvertible] = Self.expenseTypes
+            let typesIn = Self.placeholderList(for: scope.types.count)
+            var args: [DatabaseValueConvertible] = scope.types
             var sql = """
                 SELECT COALESCE(SUM(amount), 0) AS total
                 FROM transactions
@@ -50,10 +62,10 @@ final class AnalyticsService: @unchecked Sendable {
         var id: String { categoryId ?? "uncategorized" }
     }
 
-    func breakdownByCategory(in range: AnalyticsTimeRange) async throws -> [CategoryTotal] {
+    func breakdownByCategory(in range: AnalyticsTimeRange, scope: Scope = .expense) async throws -> [CategoryTotal] {
         try await db.read { db in
-            let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            var args: [DatabaseValueConvertible] = Self.expenseTypes
+            let typesIn = Self.placeholderList(for: scope.types.count)
+            var args: [DatabaseValueConvertible] = scope.types
             var sql = """
                 SELECT t.categoryId,
                        COALESCE(c.name, '未分類') AS name,
@@ -93,10 +105,10 @@ final class AnalyticsService: @unchecked Sendable {
     }
 
     /// Returns one row per day in the range with non-zero spending, ordered ascending.
-    func dailySpending(in range: AnalyticsTimeRange) async throws -> [DailyTotal] {
+    func dailySpending(in range: AnalyticsTimeRange, scope: Scope = .expense) async throws -> [DailyTotal] {
         try await db.read { db in
-            let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            var args: [DatabaseValueConvertible] = Self.expenseTypes
+            let typesIn = Self.placeholderList(for: scope.types.count)
+            var args: [DatabaseValueConvertible] = scope.types
             var sql = """
                 SELECT strftime('%Y-%m-%d', transactionDate) AS dayKey,
                        SUM(amount) AS total
@@ -132,10 +144,10 @@ final class AnalyticsService: @unchecked Sendable {
         var id: String { name }
     }
 
-    func topMerchants(in range: AnalyticsTimeRange, limit: Int = 10) async throws -> [MerchantTotal] {
+    func topMerchants(in range: AnalyticsTimeRange, limit: Int = 10, scope: Scope = .expense) async throws -> [MerchantTotal] {
         try await db.read { db in
-            let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            var args: [DatabaseValueConvertible] = Self.expenseTypes
+            let typesIn = Self.placeholderList(for: scope.types.count)
+            var args: [DatabaseValueConvertible] = scope.types
             var sql = """
                 SELECT merchantName, SUM(amount) AS total, COUNT(*) AS cnt
                 FROM transactions
@@ -175,14 +187,14 @@ final class AnalyticsService: @unchecked Sendable {
         }
     }
 
-    func compareToPrevious(in range: AnalyticsTimeRange) async throws -> SpendingDelta {
-        let current = try await totalSpending(in: range)
+    func compareToPrevious(in range: AnalyticsTimeRange, scope: Scope = .expense) async throws -> SpendingDelta {
+        let current = try await totalSpending(in: range, scope: scope)
         guard let prev = range.previousRange else {
             return SpendingDelta(current: current, previous: 0)
         }
         let previous = try await db.read { db in
-            let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            var args: [DatabaseValueConvertible] = Self.expenseTypes
+            let typesIn = Self.placeholderList(for: scope.types.count)
+            var args: [DatabaseValueConvertible] = scope.types
             args.append(prev.start)
             args.append(prev.end)
             let row = try Row.fetchOne(

@@ -38,17 +38,23 @@ final class BudgetNotificationService: @unchecked Sendable {
 
     /// Inspects the budget(s) affected by a categoryId — both the per-category
     /// budget and the "all" total budget — and schedules a notification for
-    /// any that newly crossed 100% this month.
+    /// any that newly crossed 100% (overrun) or 80% (early warning) this month.
     func checkBudgetsAfterTransaction(categoryId: String?) async {
         do {
             let progresses = try await service.currentMonthProgress()
             for progress in progresses {
                 let bid = progress.budget.id
                 let isAffected = (progress.budget.categoryId == nil) || (progress.budget.categoryId == categoryId)
-                guard isAffected, progress.isOverBudget else { continue }
-                guard !hasNotifiedThisMonth(budgetId: bid) else { continue }
-                await scheduleNotification(progress: progress)
-                markNotifiedThisMonth(budgetId: bid)
+                guard isAffected else { continue }
+                if progress.isOverBudget {
+                    guard !hasNotifiedThisMonth(budgetId: bid) else { continue }
+                    await scheduleNotification(progress: progress, kind: .overrun)
+                    markNotifiedThisMonth(budgetId: bid)
+                } else if progress.isWarning {
+                    guard !hasNotifiedThisMonth(budgetId: bid, suffix: ".warning") else { continue }
+                    await scheduleNotification(progress: progress, kind: .warning)
+                    markNotifiedThisMonth(budgetId: bid, suffix: ".warning")
+                }
             }
         } catch {
             AppLogger.app.error("BudgetNotification check failed: \(error.localizedDescription)")
@@ -57,23 +63,33 @@ final class BudgetNotificationService: @unchecked Sendable {
 
     // MARK: - Private
 
-    private func scheduleNotification(progress: BudgetService.BudgetProgress) async {
+    private enum Kind { case overrun, warning }
+
+    private func scheduleNotification(progress: BudgetService.BudgetProgress, kind: Kind) async {
         let granted = await requestPermissionIfNeeded()
         guard granted else { return }
 
         let categoryName = progress.category?.name ?? "全部支出"
-        let amount = progress.budget.monthlyAmount.twdString
+        let amount = progress.effectiveLimit.twdString
         let spent = progress.spent.twdString
-        let over = (progress.spent - progress.budget.monthlyAmount).twdString
         let percent = Int(progress.ratio * 100)
 
         let content = UNMutableNotificationContent()
-        content.title = "\(categoryName)預算超支"
-        content.body = "本月已花 \(spent) / \(amount)，超出 \(over)（\(percent)%）"
+        switch kind {
+        case .overrun:
+            let over = (progress.spent - progress.effectiveLimit).twdString
+            content.title = "\(categoryName)預算超支"
+            content.body = "本月已花 \(spent) / \(amount)，超出 \(over)（\(percent)%）"
+        case .warning:
+            let remaining = (progress.effectiveLimit - progress.spent).twdString
+            content.title = "\(categoryName)預算即將用完"
+            content.body = "本月已花 \(spent) / \(amount)（\(percent)%），剩餘 \(remaining)"
+        }
         content.sound = .default
 
+        let idPrefix = kind == .overrun ? "budget-overrun" : "budget-warning"
         let request = UNNotificationRequest(
-            identifier: "budget-overrun-\(progress.budget.id)-\(monthKey())",
+            identifier: "\(idPrefix)-\(progress.budget.id)-\(monthKey())",
             content: content,
             trigger: nil   // fire immediately
         )
@@ -84,12 +100,12 @@ final class BudgetNotificationService: @unchecked Sendable {
         }
     }
 
-    private func hasNotifiedThisMonth(budgetId: String) -> Bool {
-        UserDefaults.standard.bool(forKey: storageKey(for: budgetId))
+    private func hasNotifiedThisMonth(budgetId: String, suffix: String = "") -> Bool {
+        UserDefaults.standard.bool(forKey: storageKey(for: budgetId) + suffix)
     }
 
-    private func markNotifiedThisMonth(budgetId: String) {
-        UserDefaults.standard.set(true, forKey: storageKey(for: budgetId))
+    private func markNotifiedThisMonth(budgetId: String, suffix: String = "") {
+        UserDefaults.standard.set(true, forKey: storageKey(for: budgetId) + suffix)
     }
 
     private func storageKey(for budgetId: String) -> String {

@@ -115,6 +115,21 @@ final class InvestmentService: @unchecked Sendable {
         }
     }
 
+    /// Portfolio totals in the user's home currency. Reuses the →TWD rates:
+    /// value_home = value_twd / (1 home in TWD).
+    /// // ponytail: home == TWD → rate 1, returns the TWD totals unchanged.
+    func totalsInHomeCurrency(_ summaries: [HoldingSummary]) async -> PortfolioTotals {
+        let twd = await totalsTWD(summaries)
+        let homeRate = await QuoteService.shared.rateToTWD(AppCurrency.current.code)
+        guard homeRate > 0, homeRate != 1 else { return twd }
+        return PortfolioTotals(
+            marketValue: twd.marketValue / homeRate,
+            costBasis: twd.costBasis / homeRate,
+            unrealizedPnL: twd.unrealizedPnL / homeRate,
+            realizedPnL: twd.realizedPnL / homeRate
+        )
+    }
+
     /// Total market value across all holdings in TWD — used by 資產總覽.
     func totalMarketValue() async throws -> Double {
         await totalsTWD(try await holdingsWithStats()).marketValue

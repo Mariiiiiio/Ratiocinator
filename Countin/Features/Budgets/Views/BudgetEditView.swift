@@ -14,6 +14,7 @@ struct BudgetEditView: View {
     @State private var existingByCategory: [String?: Budget] = [:]
     @State private var resetDay: Int = 1
     @State private var resetTime: Date = Calendar.current.date(from: DateComponents(hour: 0, minute: 0)) ?? Date()
+    @State private var carryoverEnabled = false
     @State private var isSaving = false
     @State private var error: String?
 
@@ -137,6 +138,19 @@ struct BudgetEditView: View {
             Text(resetPreview)
                 .font(.caption)
                 .foregroundStyle(DesignTokens.Color.textSecondary)
+
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                Toggle(locale.countinUsesEnglish ? "Carry over last period" : "結轉上期剩餘", isOn: $carryoverEnabled)
+                    .padding(.horizontal, DesignTokens.Spacing.md)
+                    .padding(.vertical, DesignTokens.Spacing.sm)
+                    .background(DesignTokens.Color.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
+                Text(locale.countinUsesEnglish
+                     ? "Last period's unspent amount adds to this period's limit; overruns subtract."
+                     : "上期沒花完的額度會加到本期，超支則會扣掉。")
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+            }
         }
     }
 
@@ -180,6 +194,7 @@ struct BudgetEditView: View {
                 amount = editing.monthlyAmount
                 selectedCategoryId = editing.categoryId
                 resetDay = editing.resetDayOfMonth
+                carryoverEnabled = editing.carryoverEnabled
                 if let date = Calendar.current.date(from: DateComponents(
                     hour: editing.resetHour, minute: editing.resetMinute
                 )) {
@@ -208,6 +223,7 @@ struct BudgetEditView: View {
                 updated.resetDayOfMonth = resetDay
                 updated.resetHour = hour
                 updated.resetMinute = minute
+                updated.carryoverEnabled = carryoverEnabled
                 let saved = try await repo.update(updated)
                 HapticFeedback.success.play()
                 onComplete?(saved)
@@ -217,7 +233,8 @@ struct BudgetEditView: View {
                     monthlyAmount: amount,
                     resetDayOfMonth: resetDay,
                     resetHour: hour,
-                    resetMinute: minute
+                    resetMinute: minute,
+                    carryoverEnabled: carryoverEnabled
                 )
                 let saved = try await repo.create(new)
                 HapticFeedback.success.play()

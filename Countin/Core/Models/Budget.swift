@@ -16,6 +16,7 @@ struct Budget: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendab
     var resetDayOfMonth: Int      // 1...31 — clamped to last day of month if exceeded
     var resetHour: Int            // 0...23
     var resetMinute: Int          // 0...59
+    var carryoverEnabled: Bool    // roll last period's surplus/overrun into this period's limit
     var createdAt: Date
     var updatedAt: Date
 
@@ -26,6 +27,7 @@ struct Budget: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendab
         resetDayOfMonth: Int = 1,
         resetHour: Int = 0,
         resetMinute: Int = 0,
+        carryoverEnabled: Bool = false,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -35,6 +37,7 @@ struct Budget: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendab
         self.resetDayOfMonth = max(1, min(31, resetDayOfMonth))
         self.resetHour = max(0, min(23, resetHour))
         self.resetMinute = max(0, min(59, resetMinute))
+        self.carryoverEnabled = carryoverEnabled
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

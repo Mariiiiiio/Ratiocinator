@@ -3,6 +3,11 @@ import SwiftUI
 struct TransactionListView: View {
     @Environment(\.locale) private var locale
 
+    /// Optional initial filters for drill-in navigation (analytics → list).
+    var initialCategoryId: String? = nil
+    var initialSearch: String? = nil
+    var initialMonth: TransactionListViewModel.MonthFilter? = nil
+
     @State private var vm = TransactionListViewModel()
     @State private var pendingDelete: DBTransaction?
     @State private var duplicateSeed: DBTransaction?
@@ -24,7 +29,15 @@ struct TransactionListView: View {
                         activeFilterBar
                     }
                 }
-                .task { await vm.load() }
+                .searchable(
+                    text: $vm.searchText,
+                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: locale.countinUsesEnglish ? "Search merchant, note, items" : "搜尋商家、備註、品項"
+                )
+                .task {
+                    vm.applyInitialFilters(categoryId: initialCategoryId, search: initialSearch, month: initialMonth)
+                    await vm.load()
+                }
                 .refreshable { await vm.refresh() }
 
             if let pending = pendingDelete {
@@ -58,15 +71,8 @@ struct TransactionListView: View {
             }
         }
         .sheet(item: $duplicateSeed) { seed in
-            AddTransactionView(editing: nil) { saved in
+            AddTransactionView(seed: seed) { saved in
                 if saved != nil { Task { await vm.refresh() } }
-            }
-            .onAppear {
-                // Pre-fill the duplicate by stashing seed values in a transient VM.
-                // Simpler approach: present an edit-shaped flow that creates a new tx
-                // off the seed. We just open the add sheet; user re-enters amount.
-                // Phase 4 polish can pre-populate.
-                _ = seed
             }
         }
         .sheet(item: $editTarget) { target in
@@ -102,7 +108,7 @@ struct TransactionListView: View {
     private var filterMenu: some View {
         Menu {
             Section("月份") {
-                ForEach(TransactionListViewModel.MonthFilter.allCases) { filter in
+                ForEach(TransactionListViewModel.MonthFilter.basicCases) { filter in
                     Button {
                         vm.filterMonth = filter
                     } label: {
@@ -110,6 +116,56 @@ struct TransactionListView: View {
                             Text(filter.displayName(locale: locale))
                             if vm.filterMonth == filter {
                                 Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+                Menu(locale.countinUsesEnglish ? "Choose Month…" : "選擇月份…") {
+                    ForEach(vm.recentMonthFilters) { filter in
+                        Button {
+                            vm.filterMonth = filter
+                        } label: {
+                            HStack {
+                                Text(filter.displayName(locale: locale))
+                                if vm.filterMonth == filter {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Section("類型") {
+                ForEach(TransactionListViewModel.KindFilter.allCases) { kind in
+                    Button {
+                        vm.filterKind = kind
+                    } label: {
+                        HStack {
+                            Text(kind.displayName(locale: locale))
+                            if vm.filterKind == kind {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+            if !vm.availableTags.isEmpty {
+                Section("標籤") {
+                    Button {
+                        vm.filterTag = nil
+                    } label: {
+                        HStack {
+                            Text(locale.countinUsesEnglish ? "All Tags" : "全部標籤")
+                            if vm.filterTag == nil { Image(systemName: "checkmark") }
+                        }
+                    }
+                    ForEach(vm.availableTags, id: \.self) { tag in
+                        Button {
+                            vm.filterTag = tag
+                        } label: {
+                            HStack {
+                                Text(tag)
+                                if vm.filterTag == tag { Image(systemName: "checkmark") }
                             }
                         }
                     }
@@ -215,6 +271,13 @@ struct TransactionListView: View {
                                     Label("複製", systemImage: "plus.square.on.square")
                                 }
                                 .tint(DesignTokens.Color.accent)
+                                Button {
+                                    TransactionTemplateStore.pin(tx)
+                                    HapticFeedback.success.play()
+                                } label: {
+                                    Label(locale.countinUsesEnglish ? "Pin" : "釘選範本", systemImage: "pin")
+                                }
+                                .tint(DesignTokens.Color.transfer)
                             }
                         }
                     }
@@ -248,6 +311,12 @@ struct TransactionListView: View {
         }
         if vm.filterMonth != .current {
             parts.append(vm.filterMonth.displayName(locale: locale))
+        }
+        if vm.filterKind != .all {
+            parts.append(vm.filterKind.displayName(locale: locale))
+        }
+        if let tag = vm.filterTag {
+            parts.append("#\(tag)")
         }
         return parts.joined(separator: " · ")
     }
@@ -348,6 +417,9 @@ struct TransactionRowView: View {
         }
         if let last4 = transaction.cardLast4 {
             parts.append(locale.countinUsesEnglish ? "ending \(last4)" : "末碼\(last4)")
+        }
+        if let original = transaction.originalAmountLabel {
+            parts.append(original)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

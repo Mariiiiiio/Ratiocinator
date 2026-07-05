@@ -33,15 +33,21 @@ final class BudgetService: @unchecked Sendable {
         let spent: Double
         let periodStart: Date
         let periodEnd: Date    // exclusive
+        /// Last period's (limit − spent) when carryover is enabled; 0 otherwise.
+        /// Negative when last period overran.
+        var carryover: Double = 0
 
         var id: String { budget.id }
+        /// The limit this period actually enforces: base amount ± carryover,
+        /// floored at 0 so a huge overrun can't produce a negative limit.
+        var effectiveLimit: Double { max(0, budget.monthlyAmount + carryover) }
         var ratio: Double {
-            guard budget.monthlyAmount > 0 else { return 0 }
-            return min(2.0, spent / budget.monthlyAmount)
+            guard effectiveLimit > 0 else { return spent > 0 ? 2.0 : 0 }
+            return min(2.0, spent / effectiveLimit)
         }
-        var isOverBudget: Bool { spent > budget.monthlyAmount }
+        var isOverBudget: Bool { spent > effectiveLimit }
         var isWarning: Bool {
-            spent / budget.monthlyAmount >= 0.8 && !isOverBudget
+            effectiveLimit > 0 && spent / effectiveLimit >= 0.8 && !isOverBudget
         }
     }
 
@@ -60,14 +66,23 @@ final class BudgetService: @unchecked Sendable {
         for budget in budgets {
             let bounds = currentPeriod(for: budget)
             let spent = try await spent(forCategory: budget.categoryId, in: bounds)
+            // ponytail: carryover looks back exactly one period against the base
+            // amount — no recursive chain. Good enough for the envelope habit.
+            var carryover: Double = 0
+            if budget.carryoverEnabled {
+                let prev = previousPeriod(for: budget, currentStart: bounds.start)
+                let prevSpent = try await self.spent(forCategory: budget.categoryId, in: prev)
+                carryover = budget.monthlyAmount - prevSpent
+            }
             let label = budget.categoryId.flatMap { categoryMap[$0]?.name } ?? "全部支出"
-            AppLogger.app.debug("[Budget] '\(label)' (cat=\(budget.categoryId ?? "nil")) period=\(bounds.start)..<\(bounds.end) → spent: \(spent), limit: \(budget.monthlyAmount)")
+            AppLogger.app.debug("[Budget] '\(label)' (cat=\(budget.categoryId ?? "nil")) period=\(bounds.start)..<\(bounds.end) → spent: \(spent), limit: \(budget.monthlyAmount), carryover: \(carryover)")
             results.append(BudgetProgress(
                 budget: budget,
                 category: budget.categoryId.flatMap { categoryMap[$0] },
                 spent: spent,
                 periodStart: bounds.start,
-                periodEnd: bounds.end
+                periodEnd: bounds.end,
+                carryover: carryover
             ))
         }
 
@@ -130,6 +145,18 @@ final class BudgetService: @unchecked Sendable {
             let nextReset = resetDate(year: nextYear, month: nextMonth, budget: budget, calendar: cal)
             return (thisCycleReset, nextReset)
         }
+    }
+
+    /// `[start, end)` of the cycle immediately before the current one.
+    func previousPeriod(for budget: Budget, currentStart: Date) -> (start: Date, end: Date) {
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.year, .month], from: currentStart)
+        let month = comps.month ?? 1
+        let year = comps.year ?? 2000
+        let prevMonth = month == 1 ? 12 : month - 1
+        let prevYear = month == 1 ? year - 1 : year
+        let prevStart = resetDate(year: prevYear, month: prevMonth, budget: budget, calendar: cal)
+        return (prevStart, currentStart)
     }
 
     private func resetDate(year: Int, month: Int, budget: Budget, calendar: Calendar) -> Date {

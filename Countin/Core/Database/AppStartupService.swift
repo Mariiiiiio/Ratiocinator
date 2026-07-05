@@ -19,6 +19,9 @@ final class AppStartupService: @unchecked Sendable {
         }
         Task { await SubscriptionNotificationService.shared.reschedule() }
         Task { await MonthlyReportNotificationService.shared.scheduleNextMonthlyReminder() }
+        Task { await LoanNotificationService.shared.reschedule() }
+        Task { await NetWorthSnapshotService.shared.takeSnapshotIfNeeded() }
+        Task { await BackupService.shared.backupIfNeeded() }
         AppLogger.app.info("App bootstrap complete")
     }
 }

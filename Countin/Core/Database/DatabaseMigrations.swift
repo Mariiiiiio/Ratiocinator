@@ -85,6 +85,46 @@ enum DatabaseMigrations {
             try Self.addInvestmentTables(db)
         }
 
+        migrator.registerMigration("v18_carryover_and_foreign_currency") { db in
+            // 預算結轉：上期剩餘/超支帶入本期額度。
+            try db.execute(sql: "ALTER TABLE budgets ADD COLUMN carryoverEnabled BOOLEAN NOT NULL DEFAULT 0")
+            // 外幣記帳：amount 一律存 TWD（分析口徑不變），原幣金額/幣別另存供顯示。
+            try db.execute(sql: "ALTER TABLE transactions ADD COLUMN originalAmount DOUBLE")
+            try db.execute(sql: "ALTER TABLE transactions ADD COLUMN originalCurrency TEXT")
+        }
+
+        migrator.registerMigration("v19_rebuild_dailySnapshots_drop_users_fk") { db in
+            // dailySnapshots kept a FK to `users`, dropped in v2 — every insert
+            // failed with "no such table: main.users". Rebuild without the FK
+            // (same pattern as the v15 accounts rebuild).
+            try db.execute(sql: "PRAGMA defer_foreign_keys = 1")
+            try db.execute(sql: """
+                CREATE TABLE dailySnapshots_new (
+                  id TEXT PRIMARY KEY NOT NULL,
+                  userId TEXT NOT NULL DEFAULT 'local',
+                  snapshotDate TEXT NOT NULL,
+                  totalAssets DOUBLE NOT NULL,
+                  totalLiabilities DOUBLE NOT NULL,
+                  netWorth DOUBLE NOT NULL,
+                  cashBalance DOUBLE NOT NULL,
+                  investmentBalance DOUBLE NOT NULL,
+                  creditOutstanding DOUBLE NOT NULL,
+                  accountBreakdownJson TEXT,
+                  createdAt DATETIME NOT NULL,
+                  UNIQUE(userId, snapshotDate)
+                )
+            """)
+            try db.execute(sql: """
+                INSERT INTO dailySnapshots_new
+                SELECT id, COALESCE(userId, 'local'), snapshotDate, totalAssets,
+                       totalLiabilities, netWorth, cashBalance, investmentBalance,
+                       creditOutstanding, accountBreakdownJson, createdAt
+                FROM dailySnapshots
+            """)
+            try db.execute(sql: "DROP TABLE dailySnapshots")
+            try db.execute(sql: "ALTER TABLE dailySnapshots_new RENAME TO dailySnapshots")
+        }
+
         try migrator.migrate(writer)
     }
 

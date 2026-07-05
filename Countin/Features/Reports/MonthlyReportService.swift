@@ -256,15 +256,16 @@ final class MonthlyReportService: @unchecked Sendable {
     }
 
     private func budgetStatuses(in bounds: (start: Date, end: Date)) async throws -> [MonthlyReportBudgetStatus] {
-        try await db.read { db in
+        // Previous calendar month, for carryover-enabled budgets.
+        let cal = Calendar.current
+        let prevStart = cal.date(byAdding: .month, value: -1, to: bounds.start) ?? bounds.start
+        return try await db.read { db in
             let typesIn = Self.placeholderList(for: Self.expenseTypes.count)
-            let rows = try Row.fetchAll(db, sql: "SELECT * FROM budgets ORDER BY categoryId")
-            var statuses: [MonthlyReportBudgetStatus] = []
-            for row in rows {
-                guard let budget = try? Budget(row: row) else { continue }
+
+            func spent(categoryId: String?, from: Date, to: Date) throws -> Double {
                 var args: [DatabaseValueConvertible] = Self.expenseTypes
-                args.append(bounds.start)
-                args.append(bounds.end)
+                args.append(from)
+                args.append(to)
                 var sql = """
                     SELECT COALESCE(SUM(amount), 0) AS total
                     FROM transactions
@@ -273,19 +274,33 @@ final class MonthlyReportService: @unchecked Sendable {
                       AND transactionDate >= ?
                       AND transactionDate < ?
                 """
-                if let categoryId = budget.categoryId {
+                if let categoryId {
                     sql += " AND categoryId = ?"
                     args.append(categoryId)
                 }
-                let spentRow = try Row.fetchOne(db, sql: sql, arguments: StatementArguments(args))
-                let spent = spentRow?["total"] as? Double ?? 0
+                let row = try Row.fetchOne(db, sql: sql, arguments: StatementArguments(args))
+                return row?["total"] as? Double ?? 0
+            }
+
+            let rows = try Row.fetchAll(db, sql: "SELECT * FROM budgets ORDER BY categoryId")
+            var statuses: [MonthlyReportBudgetStatus] = []
+            for row in rows {
+                guard let budget = try? Budget(row: row) else { continue }
+                let monthSpent = try spent(categoryId: budget.categoryId, from: bounds.start, to: bounds.end)
+                // Same carryover semantics as BudgetService: one-period lookback
+                // against the base amount, effective limit floored at 0.
+                var limit = budget.monthlyAmount
+                if budget.carryoverEnabled {
+                    let prevSpent = try spent(categoryId: budget.categoryId, from: prevStart, to: bounds.start)
+                    limit = max(0, budget.monthlyAmount + (budget.monthlyAmount - prevSpent))
+                }
                 let categoryName = try self.categoryName(db: db, categoryId: budget.categoryId)
                 statuses.append(MonthlyReportBudgetStatus(
                     budgetId: budget.id,
                     categoryName: categoryName,
-                    limit: budget.monthlyAmount,
-                    spent: spent,
-                    ratio: budget.monthlyAmount > 0 ? spent / budget.monthlyAmount : 0
+                    limit: limit,
+                    spent: monthSpent,
+                    ratio: limit > 0 ? monthSpent / limit : 0
                 ))
             }
             return statuses.sorted { $0.ratio > $1.ratio }

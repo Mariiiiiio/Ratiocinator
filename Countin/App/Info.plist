@@ -26,13 +26,27 @@
 				<string>com.googleusercontent.apps.687566605539-qrvqhc4kq4i5uju2urgvgj58flebvo9b</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>countin</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>使用相機掃描統一發票 QR Code 以快速記帳。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>使用 Face ID 解鎖 App，保護你的記帳與投資資料。</string>
 	<key>NSPrivacyUsageDescription</key>
 	<string>Countin 將您的記帳資料儲存在本機資料庫。</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

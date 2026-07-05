@@ -30,6 +30,9 @@ struct TransactionDetailView: View {
             Section("交易資訊") {
                 DetailRow(label: "商家名稱", value: transaction.merchantName?.localizedCategoryName(locale: locale) ?? "—")
                 DetailRow(label: "交易日期", value: transaction.transactionDate.shortDateString(locale: locale))
+                if let original = transaction.originalAmountLabel {
+                    DetailRow(label: "原幣金額", value: original)
+                }
                 DetailRow(label: "幣別", value: transaction.currency)
                 DetailRow(label: "交易類型", value: transaction.type.displayName(locale: locale))
                 if let last4 = transaction.cardLast4 {
@@ -38,21 +41,21 @@ struct TransactionDetailView: View {
                 if let bank = transaction.bankCode.flatMap({ BankConstants.displayNames[$0] }) {
                     DetailRow(label: "銀行", value: bank)
                 }
+                if !transaction.tags.isEmpty {
+                    DetailRow(label: "標籤", value: transaction.tags.map { "#\($0)" }.joined(separator: " "))
+                }
             }
 
-            Section("狀態") {
-                DetailRow(
-                    label: "確認狀態",
-                    value: transaction.isConfirmed
-                        ? (locale.countinUsesEnglish ? "Confirmed" : "已確認")
-                        : (locale.countinUsesEnglish ? "Pending" : "待確認"),
-                    valueColor: transaction.isConfirmed ? .green : .orange
-                )
-                if let score = transaction.confidenceScore {
-                    DetailRow(label: "辨識信心", value: "\(Int(score * 100))%")
-                }
-                if let tier = transaction.parsingTier {
-                    DetailRow(label: "解析層級", value: tier.rawValue)
+            // Manual entries are always confirmed/1.0/manual — the old 狀態
+            // section (confidence %, parsing tier) was ingestion-pipeline
+            // metadata and just noise here. Only surface a pending state.
+            if !transaction.isConfirmed {
+                Section("狀態") {
+                    DetailRow(
+                        label: "確認狀態",
+                        value: locale.countinUsesEnglish ? "Pending" : "待確認",
+                        valueColor: .orange
+                    )
                 }
             }
 

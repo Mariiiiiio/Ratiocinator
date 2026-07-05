@@ -88,5 +88,7 @@ final class LoanRepository: Repository, @unchecked Sendable {
     @MainActor
     private static func postChanged(object: String) {
         NotificationCenter.default.post(name: .countinLoansChanged, object: object)
+        // Due-date reminders track the outstanding set — rebuild after any mutation.
+        Task { await LoanNotificationService.shared.reschedule() }
     }
 }

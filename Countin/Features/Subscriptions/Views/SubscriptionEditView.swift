@@ -156,18 +156,30 @@ struct SubscriptionEditView: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(DesignTokens.Spacing.sm)
+                    .onChange(of: cycle) { _, newCycle in
+                        // Weekly reinterprets billingDay as a weekday 1-7.
+                        if newCycle == .weekly, billingDay > 7 { billingDay = 1 }
+                    }
 
                     Divider()
 
-                    Picker("扣款日", selection: $billingDay) {
-                        ForEach(1...31, id: \.self) { d in Text(locale.countinUsesEnglish ? "Day \(d)" : "\(d) 日").tag(d) }
+                    if cycle == .weekly {
+                        Picker("扣款日", selection: $billingDay) {
+                            ForEach(1...7, id: \.self) { d in Text(weekdayName(d)).tag(d) }
+                        }
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                    } else {
+                        Picker("扣款日", selection: $billingDay) {
+                            ForEach(1...31, id: \.self) { d in Text(locale.countinUsesEnglish ? "Day \(d)" : "\(d) 日").tag(d) }
+                        }
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
                     }
-                    .padding(.horizontal, DesignTokens.Spacing.md)
-                    .padding(.vertical, DesignTokens.Spacing.sm)
 
-                    if cycle == .yearly {
+                    if cycle == .yearly || cycle == .quarterly {
                         Divider()
-                        Picker("扣款月", selection: $billingMonth) {
+                        Picker(cycle == .yearly ? "扣款月" : "起繳月", selection: $billingMonth) {
                             ForEach(1...12, id: \.self) { m in Text(billingMonthName(m)).tag(m) }
                         }
                         .padding(.horizontal, DesignTokens.Spacing.md)
@@ -298,6 +310,13 @@ struct SubscriptionEditView: View {
         return formatter.monthSymbols[max(0, min(11, month - 1))]
     }
 
+    /// Weekday name for weekly billing (1 = Sunday, Calendar convention).
+    private func weekdayName(_ weekday: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_Hant_TW")
+        return formatter.weekdaySymbols[max(0, min(6, weekday - 1))]
+    }
+
     // MARK: - Save bar
 
     private var saveBar: some View {
@@ -352,7 +371,10 @@ struct SubscriptionEditView: View {
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedURL = websiteUrl.trimmingCharacters(in: .whitespacesAndNewlines)
         let trialDate: Date? = hasTrial ? trialEndsAt : nil
-        let yearlyMonth: Int? = cycle == .yearly ? billingMonth : nil
+        // billingMonth doubles as the yearly billing month / quarterly anchor month.
+        let cycleMonth: Int? = (cycle == .yearly || cycle == .quarterly) ? billingMonth : nil
+        // For weekly cycles billingDay is a weekday 1-7.
+        let clampedBillingDay = cycle == .weekly ? max(1, min(7, billingDay)) : billingDay
 
         do {
             if let editing {
@@ -360,8 +382,8 @@ struct SubscriptionEditView: View {
                 updated.name = trimmedName
                 updated.amount = amount
                 updated.cycle = cycle
-                updated.billingDay = billingDay
-                updated.billingMonth = yearlyMonth
+                updated.billingDay = clampedBillingDay
+                updated.billingMonth = cycleMonth
                 updated.categoryId = selectedCategoryId
                 updated.trialEndsAt = trialDate
                 updated.status = status
@@ -378,8 +400,8 @@ struct SubscriptionEditView: View {
                     name: trimmedName,
                     amount: amount,
                     cycle: cycle,
-                    billingDay: billingDay,
-                    billingMonth: yearlyMonth,
+                    billingDay: clampedBillingDay,
+                    billingMonth: cycleMonth,
                     categoryId: selectedCategoryId,
                     trialEndsAt: trialDate,
                     notes: trimmedNotes.isEmpty ? nil : trimmedNotes,

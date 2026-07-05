@@ -6,6 +6,7 @@ struct MainTabView: View {
 
     @AppStorage(ShortcutLaunchRequest.menuPendingKey) private var isShortcutMenuPending = false
     @State private var activeSheet: ShortcutSheet?
+    @State private var repeatSeed: DBTransaction?
     @State private var alertMessage: String?
 
     var body: some View {
@@ -33,12 +34,19 @@ struct MainTabView: View {
         }
         .onAppear {
             presentPendingShortcutMenuIfNeeded()
+            presentPendingQuickAddIfNeeded()
         }
         .onChange(of: isShortcutMenuPending) { _, _ in
             presentPendingShortcutMenuIfNeeded()
         }
+        .onChange(of: appState.pendingQuickAdd) { _, _ in
+            presentPendingQuickAddIfNeeded()
+        }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
+        }
+        .sheet(item: $repeatSeed) { seed in
+            AddTransactionView(seed: seed) { _ in }
         }
         .alert("Countin", isPresented: alertBinding) {
             Button(LocalizedStringKey("好")) { alertMessage = nil }
@@ -51,6 +59,13 @@ struct MainTabView: View {
         guard isShortcutMenuPending else { return }
         isShortcutMenuPending = false
         activeSheet = .menu
+    }
+
+    /// Widget deep link (countin://add) → open the add-expense sheet.
+    private func presentPendingQuickAddIfNeeded() {
+        guard appState.pendingQuickAdd else { return }
+        appState.pendingQuickAdd = false
+        activeSheet = .addExpense
     }
 
     @ViewBuilder
@@ -69,8 +84,7 @@ struct MainTabView: View {
                 onSubscriptions: { activeSheet = .subscriptions },
                 onFixedIncomes: { activeSheet = .fixedIncomes },
                 onLoans: { activeSheet = .loans },
-                onBalanceAdjustment: { activeSheet = .balanceAdjustment },
-                onTransfer: { activeSheet = .transfer }
+                onBalanceAdjustment: { activeSheet = .balanceAdjustment }
             )
         case .addExpense:
             AddTransactionView(initialType: .expense) { _ in }
@@ -86,8 +100,6 @@ struct MainTabView: View {
             NavigationStack { LoanListView() }
         case .balanceAdjustment:
             BalanceAdjustmentView()
-        case .transfer:
-            InternalTransferView()
         }
     }
 
@@ -95,34 +107,21 @@ struct MainTabView: View {
         appState.selectedTab = tab
     }
 
+    /// Opens the add sheet pre-filled from the most recent transaction so the
+    /// user can tweak the amount before saving (instead of blind-cloning to DB).
     private func repeatLastTransaction() {
         activeSheet = nil
         Task {
             do {
                 try DatabaseManager.shared.setup()
-                let repo = TransactionRepository()
-                let recents = try await repo.findConfirmed(limit: 1, offset: 0)
+                let recents = try await TransactionRepository().findConfirmed(limit: 1, offset: 0)
                 guard let last = recents.first else {
                     alertMessage = locale.countinUsesEnglish
                         ? "No previous transaction found. Please log one first."
                         : "找不到上一筆交易，請先記一筆。"
                     return
                 }
-
-                var copy = last
-                copy.id = UUID().uuidString
-                copy.contentHash = UUID().uuidString
-                copy.transactionDate = Date()
-                copy.createdAt = Date()
-                copy.updatedAt = Date()
-                copy.isManuallyEdited = false
-                _ = try await repo.create(copy)
-
-                let amountText = Int(copy.amount).formatted()
-                let nameText = copy.merchantName.map { "\($0) " } ?? ""
-                alertMessage = locale.countinUsesEnglish
-                    ? "Repeated last transaction: \(nameText)NT$\(amountText)"
-                    : "已重複上一筆：\(nameText)NT$\(amountText)"
+                repeatSeed = last
             } catch {
                 alertMessage = error.localizedDescription
             }
@@ -146,7 +145,6 @@ private enum ShortcutSheet: String, Identifiable {
     case fixedIncomes
     case loans
     case balanceAdjustment
-    case transfer
 
     var id: String { rawValue }
 }
@@ -166,6 +164,10 @@ private struct AccountingTabView: View {
             NavigationStack { TransactionListView() }
                 .tabItem { Label("交易", systemImage: "list.bullet.rectangle") }
                 .tag(AppState.Tab.transactions)
+
+            StressTestView()
+                .tabItem { Label("壓力測試", systemImage: "gauge.with.dots.needle.bottom.50percent") }
+                .tag(AppState.Tab.stressTest)
 
             AnalyticsView()
                 .tabItem { Label("分析", systemImage: "chart.bar.xaxis") }

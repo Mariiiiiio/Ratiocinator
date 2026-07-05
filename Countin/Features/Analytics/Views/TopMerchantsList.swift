@@ -6,6 +6,10 @@ struct TopMerchantsList: View {
     @Environment(\.locale) private var locale
 
     let merchants: [AnalyticsService.MerchantTotal]
+    var tint: Color = DesignTokens.Color.expense
+    var isIncome: Bool = false
+    /// Drill-in: row tap → open the transaction list searched by merchant.
+    var onDrill: ((AnalyticsService.MerchantTotal) -> Void)? = nil
 
     private var maxTotal: Double {
         merchants.map(\.total).max() ?? 1
@@ -13,21 +17,30 @@ struct TopMerchantsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(locale.countinUsesEnglish ? "Top \(merchants.count) Merchants" : "熱門商家 Top \(merchants.count)")
+            Text(isIncome
+                 ? (locale.countinUsesEnglish ? "Top \(merchants.count) Income Sources" : "收入來源 Top \(merchants.count)")
+                 : (locale.countinUsesEnglish ? "Top \(merchants.count) Merchants" : "熱門商家 Top \(merchants.count)"))
                 .font(.headline)
 
             if merchants.isEmpty {
-                Text("此區間尚無商家紀錄")
+                Text(isIncome ? "此區間尚無收入來源紀錄" : "此區間尚無商家紀錄")
                     .font(.subheadline)
                     .foregroundStyle(DesignTokens.Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(spacing: DesignTokens.Spacing.md) {
                     ForEach(merchants) { merchant in
-                        MerchantRow(
-                            merchant: merchant,
-                            relativeWidth: merchant.total / maxTotal
-                        )
+                        Button {
+                            onDrill?(merchant)
+                        } label: {
+                            MerchantRow(
+                                merchant: merchant,
+                                relativeWidth: merchant.total / maxTotal,
+                                tint: tint
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(onDrill == nil)
                     }
                 }
             }
@@ -41,6 +54,7 @@ private struct MerchantRow: View {
 
     let merchant: AnalyticsService.MerchantTotal
     let relativeWidth: Double
+    var tint: Color = DesignTokens.Color.expense
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
@@ -51,7 +65,7 @@ private struct MerchantRow: View {
                 Spacer(minLength: DesignTokens.Spacing.sm)
                 Text(merchant.total.twdString(locale: locale))
                     .font(DesignTokens.Typography.amountInline(size: 14))
-                    .foregroundStyle(DesignTokens.Color.expense)
+                    .foregroundStyle(tint)
             }
 
             GeometryReader { geo in
@@ -59,7 +73,7 @@ private struct MerchantRow: View {
                     Capsule()
                         .fill(DesignTokens.Color.surfaceElevated)
                     Capsule()
-                        .fill(DesignTokens.Color.expense.opacity(0.6))
+                        .fill(tint.opacity(0.6))
                         .frame(width: max(8, geo.size.width * relativeWidth))
                 }
             }

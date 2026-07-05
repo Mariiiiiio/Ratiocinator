@@ -2,6 +2,7 @@
 "交易" = "Transactions";
 "分析" = "Analytics";
 "設定" = "Settings";
+"壓力測試" = "Stress Test";
 "好" = "OK";
 "取消" = "Cancel";
 
@@ -10,6 +11,17 @@
 "跟隨系統" = "System";
 "繁體中文" = "Traditional Chinese";
 "切換後會立即套用到已完成在地化的介面文字。" = "Changes apply immediately to localized interface text.";
+"幣別" = "Currency";
+"顯示幣別" = "Display Currency";
+"切換後所有金額會以此幣別顯示。不會換算既有紀錄的數字。" = "All amounts display in this currency. Existing records are not converted.";
+"新台幣 (NT$)" = "TWD (NT$)";
+"美元 ($)" = "USD ($)";
+"日圓 (¥)" = "JPY (¥)";
+"歐元 (€)" = "EUR (€)";
+"港幣 (HK$)" = "HKD (HK$)";
+"人民幣 (CN¥)" = "CNY (CN¥)";
+"英鎊 (£)" = "GBP (£)";
+"韓元 (₩)" = "KRW (₩)";
 "同步容量估算" = "Sync Storage Estimate";
 "30 天一般使用" = "Typical 30-day usage";
 "約 0.3–1.0 MB" = "About 0.3–1.0 MB";
@@ -222,3 +234,22 @@
 "管理固定收入" = "Manage Fixed Income";
 "關閉" = "Close";
 "復原" = "Undo";
+
+/* Settings — data / experience / reminders / privacy (2026-07 batch) */
+"資料" = "Data";
+"匯出交易 CSV" = "Export Transactions CSV";
+"匯入交易 CSV" = "Import Transactions CSV";
+"記帳體驗" = "Entry Experience";
+"智慧建議" = "Smart Suggestions";
+"提醒時間" = "Reminder Time";
+"每日提醒時間" = "Daily Reminder Time";
+"隱私與安全" = "Privacy & Security";
+"App 鎖（Face ID / 密碼）" = "App Lock (Face ID / Passcode)";
+"分類管理" = "Categories";
+"掃描發票" = "Scan Invoice";
+"可能重複" = "Possible Duplicate";
+"仍要儲存" = "Save Anyway";
+"標籤" = "Tags";
+"全部標籤" = "All Tags";
+"原幣金額" = "Original Amount";
+"類型" = "Type";

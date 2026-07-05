@@ -5,26 +5,24 @@ extension Double {
         twdString(locale: AppLanguage.currentLocale)
     }
 
+    /// Formats in the user's home/display currency (Settings → 幣別). Despite the
+    /// legacy name this is NOT hard-coded to TWD. // ponytail: name kept to avoid
+    /// churning ~90 call sites; read it as "home-currency string".
     func twdString(locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = "TWD"
-        formatter.currencySymbol = "NT$"
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 0
-        formatter.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
-        return formatter.string(from: NSNumber(value: self)) ?? "NT$\(Int(self))"
+        AppCurrency.current.format(self, locale: locale)
     }
 
-    /// Format as money in an arbitrary currency (USD, HKD, JPY, …). TWD keeps
-    /// the "NT$" symbol and 0 decimals; JPY 0 decimals; others 2.
+    /// Format as money in an explicit currency (USD, HKD, JPY, …) — used for
+    /// per-holding native amounts. Always honours the given code, independent of
+    /// the home-currency setting.
     func money(_ currency: String, locale: Locale) -> String {
         let code = currency.trimmingCharacters(in: .whitespaces).isEmpty ? "TWD" : currency.uppercased()
-        if code == "TWD" { return twdString(locale: locale) }
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = code
-        formatter.maximumFractionDigits = code == "JPY" ? 0 : 2
+        if code == "TWD" { formatter.currencySymbol = "NT$" }
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = (code == "JPY" || code == "TWD") ? 0 : 2
         formatter.locale = locale.countinUsesEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_TW")
         return formatter.string(from: NSNumber(value: self)) ?? "\(code) \(self)"
     }
@@ -34,12 +32,13 @@ extension Double {
     }
 
     func compactTWD(locale: Locale) -> String {
+        let symbol = AppCurrency.current.symbol
         switch abs(self) {
-        case 1_000_000...: return String(format: "NT$%.1fM", self / 1_000_000)
+        case 1_000_000...: return String(format: "%@%.1fM", symbol, self / 1_000_000)
         case 10_000...:
             return locale.countinUsesEnglish
-                ? String(format: "NT$%.1fK", self / 1_000)
-                : String(format: "NT$%.1f萬", self / 10_000)
+                ? String(format: "%@%.1fK", symbol, self / 1_000)
+                : String(format: "%@%.1f萬", symbol, self / 10_000)
         default: return twdString(locale: locale)
         }
     }

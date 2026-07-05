@@ -12,6 +12,7 @@ struct AddTransactionView: View {
     @Environment(\.locale) private var locale
 
     let editing: DBTransaction?
+    let seed: DBTransaction?
     let initialType: TransactionType
     var onComplete: ((DBTransaction?) -> Void)?
 
@@ -19,12 +20,20 @@ struct AddTransactionView: View {
     @State private var showDetails: Bool = true
     @Environment(\.dismiss) private var dismiss
 
+    @AppStorage("countin.emergencyFund") private var emergencyFund: Double = 0
+    @State private var impact: ImpactAlert?
+    @State private var pendingChain = false
+    @State private var tagInput = ""
+    @State private var templates: [TransactionTemplate] = []
+
     init(
         editing: DBTransaction? = nil,
+        seed: DBTransaction? = nil,
         initialType: TransactionType = .expense,
         onComplete: ((DBTransaction?) -> Void)? = nil
     ) {
         self.editing = editing
+        self.seed = seed
         self.initialType = initialType
         self.onComplete = onComplete
     }
@@ -33,9 +42,15 @@ struct AddTransactionView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.lg) {
+                    if !vm.isEditing && !templates.isEmpty {
+                        templatesRow
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
+                            .padding(.top, DesignTokens.Spacing.sm)
+                    }
+
                     typeSelector
                         .padding(.horizontal, DesignTokens.Spacing.lg)
-                        .padding(.top, DesignTokens.Spacing.sm)
+                        .padding(.top, templates.isEmpty ? DesignTokens.Spacing.sm : 0)
 
                     AmountField(amount: $vm.amount)
 
@@ -44,6 +59,10 @@ struct AddTransactionView: View {
                             categories: vm.visibleCategories,
                             selectedId: $vm.selectedCategoryId
                         )
+                        .onChange(of: vm.selectedCategoryId) { _, _ in
+                            // 智慧建議：換分類後改列該分類消費過的商家。
+                            Task { await vm.categorySelectionChanged() }
+                        }
                     } else {
                         Text("尚無分類")
                             .font(.caption)
@@ -66,12 +85,29 @@ struct AddTransactionView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("取消") { dismiss() }
                 }
+                // 發票掃描入口暫時下架（2026-07 使用者要求）；EInvoiceScannerView /
+                // EInvoiceParser 保留，要恢復時把工具列按鈕與 sheet 接回來即可。
+            }
+            .alert("可能重複", isPresented: $vm.duplicateWarning) {
+                Button("仍要儲存", role: .destructive) {
+                    Task {
+                        if let saved = await vm.confirmDuplicateSave() {
+                            handleSaved(saved, chain: pendingChain)
+                        }
+                    }
+                }
+                Button("取消", role: .cancel) { pendingChain = false }
+            } message: {
+                Text(locale.countinUsesEnglish
+                     ? "A transaction with the same amount exists within 5 minutes. Save anyway?"
+                     : "5 分鐘內已有相同金額的交易，仍要儲存嗎？")
             }
             .task {
+                templates = TransactionTemplateStore.load()
                 if let editing {
                     await vm.bootstrap(mode: .edit(editing))
                 } else {
-                    await vm.bootstrap(mode: .add, initialType: initialType)
+                    await vm.bootstrap(mode: .add, initialType: initialType, seed: seed)
                 }
             }
             .alert("儲存失敗", isPresented: errorBinding) {
@@ -79,7 +115,59 @@ struct AddTransactionView: View {
             } message: {
                 Text(vm.error ?? "")
             }
+            .sheet(item: $impact, onDismiss: { finish(chain: pendingChain) }) { alert in
+                ImpactNotificationView(assessment: alert.assessment) { impact = nil }
+            }
         }
+    }
+
+    // MARK: - Templates (釘選範本)
+
+    /// One-tap quick fills pinned from the transaction list. Long-press to unpin.
+    private var templatesRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                ForEach(templates) { template in
+                    Button {
+                        applyTemplate(template)
+                        HapticFeedback.selection.play()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 9))
+                            Text(template.label)
+                                .font(.caption.weight(.medium))
+                        }
+                        .padding(.horizontal, DesignTokens.Spacing.sm)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(DesignTokens.Color.accent.opacity(0.12)))
+                        .foregroundStyle(DesignTokens.Color.accent)
+                    }
+                    .buttonStyle(.pressable)
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            TransactionTemplateStore.remove(template)
+                            templates = TransactionTemplateStore.load()
+                        } label: {
+                            Label(locale.countinUsesEnglish ? "Unpin" : "移除範本", systemImage: "pin.slash")
+                        }
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func applyTemplate(_ template: TransactionTemplate) {
+        if let type = TransactionType(rawValue: template.typeRaw), vm.transactionType != type {
+            vm.selectType(type)
+        }
+        vm.amount = template.amount
+        if let categoryId = template.categoryId { vm.selectedCategoryId = categoryId }
+        vm.merchantName = template.merchantName ?? ""
+        vm.items = template.items ?? ""
+        vm.note = template.note ?? ""
+        vm.date = Date()
     }
 
     // MARK: - Type selector
@@ -136,6 +224,10 @@ struct AddTransactionView: View {
                     if vm.transactionType != .income {
                         itemsField
                     }
+                    tagsField
+                    if !vm.isEditing {
+                        currencyRow
+                    }
                     DatePicker(
                         "時間",
                         selection: $vm.date,
@@ -173,6 +265,96 @@ struct AddTransactionView: View {
             return vm.transactionType == .income ? "Income note (optional)" : "Note (optional)"
         }
         return vm.transactionType == .income ? "收入說明（選填）" : "備註（選填）"
+    }
+
+    /// 標籤：cross-category grouping（日本旅遊、公司報帳…）。selected chips
+    /// tap-to-remove; recent-tag suggestions tap-to-add; free-text input below.
+    private var tagsField: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: "number")
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                Text(locale.countinUsesEnglish ? "Tags (optional)" : "標籤（選填）")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+            }
+
+            let unselectedSuggestions = vm.tagSuggestions.filter { !vm.tags.contains($0) }
+            if !vm.tags.isEmpty || !unselectedSuggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: DesignTokens.Spacing.xs) {
+                        ForEach(vm.tags, id: \.self) { tag in
+                            Button {
+                                vm.removeTag(tag)
+                                HapticFeedback.selection.play()
+                            } label: {
+                                HStack(spacing: 2) {
+                                    Text(tag)
+                                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                                }
+                                .font(.caption)
+                                .padding(.horizontal, DesignTokens.Spacing.sm)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(DesignTokens.Color.accent.opacity(0.15)))
+                                .foregroundStyle(DesignTokens.Color.accent)
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                        ForEach(unselectedSuggestions, id: \.self) { tag in
+                            Button {
+                                vm.addTag(tag)
+                                HapticFeedback.selection.play()
+                            } label: {
+                                Text(tag)
+                                    .font(.caption)
+                                    .padding(.horizontal, DesignTokens.Spacing.sm)
+                                    .padding(.vertical, 6)
+                                    .background(Capsule().fill(DesignTokens.Color.surfaceElevated))
+                                    .foregroundStyle(DesignTokens.Color.textSecondary)
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+
+            TextField(locale.countinUsesEnglish ? "Add a tag, e.g. Japan Trip" : "新增標籤，如：日本旅遊", text: $tagInput)
+                .font(.subheadline)
+                .submitLabel(.done)
+                .onSubmit {
+                    vm.addTag(tagInput)
+                    tagInput = ""
+                }
+                .padding(DesignTokens.Spacing.md)
+                .background(DesignTokens.Color.surfaceElevated)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.input))
+        }
+    }
+
+    /// 外幣記帳：pick the entry currency; non-TWD shows the live TWD conversion.
+    private var currencyRow: some View {
+        HStack {
+            Text(locale.countinUsesEnglish ? "Currency" : "幣別")
+                .font(.subheadline)
+            Spacer()
+            if let twd = vm.convertedTWDPreview {
+                Text(locale.countinUsesEnglish ? "≈ \(twd.twdString(locale: locale))" : "≈ \(twd.twdString(locale: locale))")
+                    .font(.caption)
+                    .foregroundStyle(DesignTokens.Color.textSecondary)
+            }
+            Picker("", selection: $vm.entryCurrency) {
+                ForEach(AppCurrency.allCases) { c in
+                    Text(c.code).tag(c.code)
+                }
+            }
+            .pickerStyle(.menu)
+            .onChange(of: vm.entryCurrency) { _, _ in
+                Task { await vm.refreshFxRate() }
+            }
+        }
     }
 
     private var merchantField: some View {
@@ -277,6 +459,31 @@ struct AddTransactionView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(DesignTokens.Color.textSecondary)
             }
+
+            // 智慧建議：這家店買過的商品，一鍵帶入。
+            if !vm.itemSuggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: DesignTokens.Spacing.xs) {
+                        ForEach(vm.itemSuggestions, id: \.self) { item in
+                            Button {
+                                vm.appendItem(item)
+                                HapticFeedback.selection.play()
+                            } label: {
+                                Text(item)
+                                    .font(.caption)
+                                    .padding(.horizontal, DesignTokens.Spacing.sm)
+                                    .padding(.vertical, 6)
+                                    .background(Capsule().fill(DesignTokens.Color.surfaceElevated))
+                                    .foregroundStyle(DesignTokens.Color.textPrimary)
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+
             TextField(
                 locale.countinUsesEnglish ? "Milk, bread, apples (optional)" : "如：牛奶, 麵包, 蘋果（選填）",
                 text: $vm.items,
@@ -331,19 +538,39 @@ struct AddTransactionView: View {
     // MARK: - Actions
 
     private func saveAndDismiss() async {
-        let saved = await vm.save()
-        if saved != nil {
-            onComplete?(saved)
-            dismiss()
-        }
+        pendingChain = false   // remembered by the duplicate-warning retry
+        guard let saved = await vm.save() else { return }
+        handleSaved(saved, chain: false)
     }
 
     private func saveAndChain() async {
-        let saved = await vm.save()
-        if saved != nil {
-            onComplete?(saved)
-            vm.resetForChainEntry()
+        pendingChain = true
+        guard let saved = await vm.save() else { return }
+        handleSaved(saved, chain: true)
+    }
+
+    private func handleSaved(_ saved: DBTransaction, chain: Bool) {
+        onComplete?(saved)
+        Task { await presentImpactOrFinish(saved, chain: chain) }
+    }
+
+
+    /// Stress-test an expense's cash-flow impact. Yellow/red → show the impact
+    /// notification (which finishes on dismiss). Green or non-expense → finish now.
+    private func presentImpactOrFinish(_ saved: DBTransaction, chain: Bool) async {
+        if saved.type == .expense, saved.amount > 0,
+           let assessment = try? await CashFlowProjectionService.shared.assessExpenseImpact(
+               amount: saved.amount, emergencyFund: emergencyFund),
+           assessment.level != .green {
+            pendingChain = chain
+            impact = ImpactAlert(assessment: assessment)
+        } else {
+            finish(chain: chain)
         }
+    }
+
+    private func finish(chain: Bool) {
+        if chain { vm.resetForChainEntry() } else { dismiss() }
     }
 
     // MARK: - Bindings
@@ -354,4 +581,10 @@ struct AddTransactionView: View {
             set: { newValue in if !newValue { vm.error = nil } }
         )
     }
+}
+
+/// Identifiable wrapper so the impact notification can be driven by `.sheet(item:)`.
+private struct ImpactAlert: Identifiable {
+    let id = UUID()
+    let assessment: StressAssessment
 }

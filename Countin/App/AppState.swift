@@ -5,12 +5,16 @@ import Observation
 final class AppState {
     var selectedTab: Tab = .dashboard
     var selectedModule: Module = .accounting
+    /// Set by the countin://add deep link (widget tap) — MainTabView opens the
+    /// add-expense sheet and clears it.
+    var pendingQuickAdd = false
 
     enum Tab: Int {
         case dashboard = 0
         case transactions = 1
-        case analytics = 2
-        case settings = 3
+        case stressTest = 2
+        case analytics = 3
+        case settings = 4
     }
 
     /// Top-level Binance-style split: daily accounting vs. investment/finance.

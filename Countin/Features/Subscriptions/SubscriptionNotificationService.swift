@@ -68,7 +68,7 @@ final class SubscriptionNotificationService: @unchecked Sendable {
         guard let next = active.nextBillingDate else { return }
         let cal = Calendar.current
         guard let reminderDate = cal.date(byAdding: .day, value: -1, to: next) else { return }
-        let triggerDate = cal.date(bySettingHour: 9, minute: 0, second: 0, of: reminderDate) ?? reminderDate
+        let triggerDate = cal.date(bySettingHour: ReminderSettings.hour, minute: 0, second: 0, of: reminderDate) ?? reminderDate
         guard triggerDate > Date() else { return }
 
         let sub = active.subscription
@@ -99,7 +99,7 @@ final class SubscriptionNotificationService: @unchecked Sendable {
         guard sub.isInTrial, let trialEnd = sub.trialEndsAt else { return }
         let cal = Calendar.current
         guard let reminderDate = cal.date(byAdding: .day, value: -3, to: trialEnd) else { return }
-        let triggerDate = cal.date(bySettingHour: 9, minute: 0, second: 0, of: reminderDate) ?? reminderDate
+        let triggerDate = cal.date(bySettingHour: ReminderSettings.hour, minute: 0, second: 0, of: reminderDate) ?? reminderDate
         guard triggerDate > Date() else { return }
 
         let content = UNMutableNotificationContent()

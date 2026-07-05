@@ -69,4 +69,28 @@ final class CategoryRepository: Repository, @unchecked Sendable {
         }
         await CloudKitSyncEngine.shared.enqueueDelete(recordType: .category, rowId: id)
     }
+
+    /// Delete a (non-system) category and clean up its references in one write:
+    /// transactions fall back to 未分類 (NULL), and any budget scoped to the
+    /// category is removed with it.
+    func deleteAndReassign(_ id: String) async throws {
+        try await db.write { db in
+            try db.execute(sql: "UPDATE transactions SET categoryId = NULL WHERE categoryId = ?", arguments: [id])
+            try db.execute(sql: "DELETE FROM budgets WHERE categoryId = ?", arguments: [id])
+            _ = try Category.deleteOne(db, key: id)
+        }
+        await CloudKitSyncEngine.shared.enqueueDelete(recordType: .category, rowId: id)
+        await MainActor.run {
+            NotificationCenter.default.post(name: .countinTransactionsChanged, object: id)
+            NotificationCenter.default.post(name: .countinBudgetsChanged, object: id)
+        }
+    }
+
+    /// Next sortOrder after the current maximum (new categories append last).
+    func nextSortOrder() async throws -> Int {
+        try await db.read { db in
+            let max = try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(sortOrder), 0) FROM categories") ?? 0
+            return max + 1
+        }
+    }
 }

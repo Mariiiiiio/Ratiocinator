@@ -10,6 +10,11 @@ final class AddTransactionViewModel {
     enum Mode {
         case add
         case edit(DBTransaction)
+
+        var isAdd: Bool {
+            if case .add = self { return true }
+            return false
+        }
     }
 
     // MARK: - Form state
@@ -20,16 +25,74 @@ final class AddTransactionViewModel {
     var items: String = ""
     var date: Date = Date()
     var note: String = ""
+    /// Entry currency (旅遊外幣記帳). Non-TWD entries are converted to TWD at
+    /// the current rate on save; the original amount/currency are kept for display.
+    var entryCurrency: String = "TWD"
+    var fxRate: Double?   // entryCurrency → TWD, refreshed when currency changes
+
+    func refreshFxRate() async {
+        guard entryCurrency != "TWD" else { fxRate = nil; return }
+        fxRate = await QuoteService.shared.rateToTWD(entryCurrency)
+    }
+
+    var convertedTWDPreview: Double? {
+        guard entryCurrency != "TWD", let fxRate, amount > 0 else { return nil }
+        return amount * fxRate
+    }
 
     // MARK: - Available data
     var allCategories: [Category] = []
     var merchantSuggestions: [MerchantSuggestion] = []
     var recentMerchants: [MerchantSuggestion] = []
+    var recentIncomeSources: [MerchantSuggestion] = []
+    /// Past items bought at the currently-entered merchant (智慧建議).
+    var itemSuggestions: [String] = []
+
+    // MARK: - Tags
+    var tags: [String] = []
+    var tagSuggestions: [String] = []
+
+    /// Add a sanitized tag (quotes stripped — they'd break the JSON LIKE filter).
+    func addTag(_ raw: String) {
+        let tag = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\"", with: "")
+        guard !tag.isEmpty, !tags.contains(tag) else { return }
+        tags.append(tag)
+    }
+
+    func removeTag(_ tag: String) {
+        tags.removeAll { $0 == tag }
+    }
+
+    /// 智慧建議 master switch (Settings): merchants filtered by the selected
+    /// category, items filtered by the entered merchant. Defaults to on.
+    static let smartSuggestionsKey = "countin.smartSuggestions"
+    var smartSuggestionsEnabled: Bool {
+        UserDefaults.standard.object(forKey: Self.smartSuggestionsKey) == nil
+            ? true
+            : UserDefaults.standard.bool(forKey: Self.smartSuggestionsKey)
+    }
 
     // MARK: - UI flags
     var isSaving = false
     var error: String?
     private(set) var mode: Mode = .add
+
+    /// Set when the form was filled from a scanned e-invoice: the invoice
+    /// number becomes the contentHash so the same receipt can't be saved twice.
+    var invoiceContentHash: String?
+    /// True when save() found a probable duplicate (±5 min, same amount) and
+    /// is waiting for the user to confirm; confirming retries with override.
+    var duplicateWarning = false
+    private var overrideDuplicate = false
+
+    /// User confirmed "save anyway" on the duplicate alert.
+    func confirmDuplicateSave() async -> DBTransaction? {
+        overrideDuplicate = true
+        defer { overrideDuplicate = false }
+        return await save()
+    }
 
     private let txRepo = TransactionRepository()
     private let catRepo = CategoryRepository()
@@ -50,7 +113,15 @@ final class AddTransactionViewModel {
 
     var sourceSuggestions: [MerchantSuggestion] {
         if transactionType == .income {
-            return incomeSourceSuggestions
+            if !merchantSuggestions.isEmpty { return merchantSuggestions }
+            // History first, default chips fill the remaining slots.
+            var seen = Set(recentIncomeSources.map(\.name))
+            var merged = recentIncomeSources
+            for fallback in incomeSourceSuggestions where !seen.contains(fallback.name) {
+                merged.append(fallback)
+                seen.insert(fallback.name)
+            }
+            return Array(merged.prefix(6))
         }
         return merchantSuggestions.isEmpty ? recentMerchants : merchantSuggestions
     }
@@ -63,7 +134,9 @@ final class AddTransactionViewModel {
     // MARK: - Lifecycle
 
     /// Configure for add or edit mode. Loads category list either way.
-    func bootstrap(mode: Mode = .add, initialType: TransactionType = .expense) async {
+    /// Pass `seed` to pre-fill add mode from an existing transaction
+    /// (duplicate / repeat-last): copies everything except the date.
+    func bootstrap(mode: Mode = .add, initialType: TransactionType = .expense, seed: DBTransaction? = nil) async {
         self.mode = mode
         if case .edit(let tx) = mode {
             amount             = tx.amount
@@ -73,6 +146,16 @@ final class AddTransactionViewModel {
             items              = tx.type == .income ? "" : (tx.items ?? "")
             date               = tx.transactionDate
             note               = tx.description ?? ""
+            tags               = tx.tags
+        } else if let seed {
+            amount             = seed.amount
+            transactionType    = seed.type
+            selectedCategoryId = seed.categoryId
+            merchantName       = seed.merchantName ?? ""
+            items              = seed.type == .income ? "" : (seed.items ?? "")
+            note               = seed.description ?? ""
+            tags               = seed.tags
+            date               = Date()
         } else {
             // Always reflect "now" when the add sheet is opened — the VM's
             // init-time Date() can be stale if the sheet is re-presented later
@@ -85,14 +168,62 @@ final class AddTransactionViewModel {
             selectedCategoryId = visibleCategories.first?.id
         }
         await loadRecentMerchants()
+        tagSuggestions = (try? await txRepo.recentTags(limit: 12)) ?? []
+    }
+
+    private static let incomeTypes = ["income", "refund"]
+
+    /// Category filter applied to merchant suggestions when 智慧建議 is on:
+    /// each expense category surfaces only merchants previously used with it.
+    private var suggestionCategoryId: String? {
+        guard smartSuggestionsEnabled, transactionType != .income else { return nil }
+        return selectedCategoryId
     }
 
     private func loadRecentMerchants() async {
         do {
-            recentMerchants = try await merchantSvc.suggestions(matching: "", limit: 8)
+            recentMerchants = try await merchantSvc.suggestions(matching: "", limit: 8, categoryId: suggestionCategoryId)
+            // A category with no history yet: fall back to the global recents
+            // so the chip row isn't empty.
+            if recentMerchants.isEmpty, suggestionCategoryId != nil {
+                recentMerchants = try await merchantSvc.suggestions(matching: "", limit: 8)
+            }
         } catch {
             recentMerchants = []
         }
+        do {
+            recentIncomeSources = try await merchantSvc.suggestions(matching: "", limit: 6, types: Self.incomeTypes)
+        } catch {
+            recentIncomeSources = []
+        }
+    }
+
+    /// Reload category-scoped merchant chips after the user picks a category.
+    func categorySelectionChanged() async {
+        await loadRecentMerchants()
+        if !merchantName.isEmpty {
+            await refreshMerchantSuggestions()
+        }
+    }
+
+    /// Refresh the past-items chips for the entered merchant (智慧建議).
+    func refreshItemSuggestions() async {
+        guard smartSuggestionsEnabled, transactionType != .income else {
+            itemSuggestions = []
+            return
+        }
+        do {
+            itemSuggestions = try await merchantSvc.itemSuggestions(forMerchant: merchantName)
+        } catch {
+            itemSuggestions = []
+        }
+    }
+
+    /// Append a suggested item to the items field (、-separated).
+    func appendItem(_ item: String) {
+        let existing = items.split(whereSeparator: { "、，,/ ".contains($0) }).map(String.init)
+        guard !existing.contains(item) else { return }
+        items = items.trimmingCharacters(in: .whitespaces).isEmpty ? item : "\(items)、\(item)"
     }
 
     private func loadCategories() async {
@@ -118,15 +249,21 @@ final class AddTransactionViewModel {
 
     func refreshMerchantSuggestions() async {
         do {
-            merchantSuggestions = try await merchantSvc.suggestions(matching: merchantName, limit: 5)
+            // Income entries autocomplete against income sources only, so
+            // typing 「家」 suggests 家人轉帳, not an expense merchant.
+            let types = transactionType == .income ? Self.incomeTypes : nil
+            merchantSuggestions = try await merchantSvc.suggestions(
+                matching: merchantName, limit: 5, types: types, categoryId: suggestionCategoryId)
         } catch {
             merchantSuggestions = []
         }
+        await refreshItemSuggestions()
     }
 
     func applyMerchantSuggestion(_ suggestion: MerchantSuggestion) {
         merchantName = suggestion.name
         merchantSuggestions = []
+        Task { await refreshItemSuggestions() }
     }
 
     private var incomeSourceSuggestions: [MerchantSuggestion] {
@@ -158,15 +295,38 @@ final class AddTransactionViewModel {
         let direction: TransactionDirection = (transactionType == .income || transactionType == .refund)
             ? .credit : .debit
 
+        // Foreign-currency entry: convert to TWD at the current rate so all
+        // aggregations stay single-currency. rateToTWD falls back to the last
+        // cached rate when offline.
+        var twdAmount = amount
+        var originalAmount: Double?
+        var originalCurrency: String?
+        if mode.isAdd, entryCurrency != "TWD" {
+            let rate = await QuoteService.shared.rateToTWD(entryCurrency)
+            twdAmount = amount * rate
+            originalAmount = amount
+            originalCurrency = entryCurrency
+        }
+
+        // Probable-duplicate guard (add mode only): same amount within ±5 min.
+        // Scanned invoices skip it — their contentHash already dedupes exactly.
+        if mode.isAdd, invoiceContentHash == nil, !overrideDuplicate {
+            let dups = (try? await txRepo.findPotentialDuplicates(amount: amount, date: date)) ?? []
+            if !dups.isEmpty {
+                duplicateWarning = true
+                return nil
+            }
+        }
+
         do {
             switch mode {
             case .add:
-                let tx = DBTransaction(
+                var tx = DBTransaction(
                     accountId: nil,
                     cardId: nil,
                     categoryId: selectedCategoryId,
                     type: transactionType,
-                    amount: amount,
+                    amount: twdAmount,
                     currency: "TWD",
                     direction: direction,
                     merchantName: trimmedMerchant.isEmpty ? nil : trimmedMerchant,
@@ -176,10 +336,13 @@ final class AddTransactionViewModel {
                     isConfirmed: true,
                     confidenceScore: 1.0,
                     parsingTier: .manual,
-                    contentHash: UUID().uuidString,
+                    contentHash: invoiceContentHash ?? UUID().uuidString,
                     bankCode: nil,
                     cardLast4: nil
                 )
+                tx.originalAmount = originalAmount
+                tx.originalCurrency = originalCurrency
+                tx.tags = tags
                 let saved = try await txRepo.create(tx)
                 HapticFeedback.success.play()
                 return saved
@@ -194,6 +357,7 @@ final class AddTransactionViewModel {
                 updated.description = trimmedNote.isEmpty ? nil : trimmedNote
                 updated.items = trimmedItems.isEmpty ? nil : trimmedItems
                 updated.transactionDate = date
+                updated.tags = tags
                 updated.isManuallyEdited = true
                 updated.updatedAt = Date()
                 let saved = try await txRepo.update(updated)
@@ -216,5 +380,7 @@ final class AddTransactionViewModel {
         note = ""
         date = Date()
         merchantSuggestions = []
+        itemSuggestions = []
+        invoiceContentHash = nil
     }
 }

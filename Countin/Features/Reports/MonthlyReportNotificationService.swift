@@ -36,7 +36,7 @@ final class MonthlyReportNotificationService: @unchecked Sendable {
         let cal = Calendar.current
         guard let nextMonth = cal.date(byAdding: .month, value: 1, to: now),
               let nextMonthStart = cal.dateInterval(of: .month, for: nextMonth)?.start,
-              let triggerDate = cal.date(bySettingHour: 9, minute: 0, second: 0, of: nextMonthStart),
+              let triggerDate = cal.date(bySettingHour: ReminderSettings.hour, minute: 0, second: 0, of: nextMonthStart),
               triggerDate > now else {
             return
         }

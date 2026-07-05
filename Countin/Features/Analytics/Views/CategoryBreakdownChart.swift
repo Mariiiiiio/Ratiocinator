@@ -7,6 +7,8 @@ struct CategoryBreakdownChart: View {
     @Environment(\.locale) private var locale
 
     let breakdown: [AnalyticsService.CategoryTotal]
+    /// Drill-in: legend row tap → open the filtered transaction list.
+    var onDrill: ((AnalyticsService.CategoryTotal) -> Void)? = nil
 
     @State private var selectedAngle: Double?
     @State private var selectedId: String?
@@ -61,6 +63,13 @@ struct CategoryBreakdownChart: View {
         .onChange(of: selectedAngle) { _, newValue in
             updateSelection(angle: newValue)
         }
+        // Crash guard: a stale angle selection resolved against a freshly
+        // replaced (possibly smaller/empty) sector layout is a known Swift
+        // Charts precondition crash. Drop the selection whenever data swaps.
+        .onChange(of: breakdown) { _, _ in
+            selectedAngle = nil
+            selectedId = nil
+        }
         .overlay {
             VStack(spacing: 2) {
                 if let s = selectedSlice {
@@ -83,22 +92,33 @@ struct CategoryBreakdownChart: View {
     private var legend: some View {
         VStack(spacing: DesignTokens.Spacing.xs) {
             ForEach(breakdown.prefix(5)) { slice in
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    Circle()
-                        .fill(Color(hex: slice.colorHex ?? "#AAAAAA"))
-                        .frame(width: 10, height: 10)
-                    Text(slice.name.localizedCategoryName(locale: locale))
-                        .font(.subheadline)
-                    Spacer()
-                    if total > 0 {
-                        Text("\(Int(slice.total / total * 100))%")
-                            .font(.caption)
-                            .foregroundStyle(DesignTokens.Color.textSecondary)
+                Button {
+                    onDrill?(slice)
+                } label: {
+                    HStack(spacing: DesignTokens.Spacing.sm) {
+                        Circle()
+                            .fill(Color(hex: slice.colorHex ?? "#AAAAAA"))
+                            .frame(width: 10, height: 10)
+                        Text(slice.name.localizedCategoryName(locale: locale))
+                            .font(.subheadline)
+                        Spacer()
+                        if total > 0 {
+                            Text("\(Int(slice.total / total * 100))%")
+                                .font(.caption)
+                                .foregroundStyle(DesignTokens.Color.textSecondary)
+                        }
+                        Text(slice.total.twdString(locale: locale))
+                            .font(DesignTokens.Typography.amountInline(size: 14))
+                            .foregroundStyle(DesignTokens.Color.textPrimary)
+                        if onDrill != nil {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(DesignTokens.Color.textTertiary)
+                        }
                     }
-                    Text(slice.total.twdString(locale: locale))
-                        .font(DesignTokens.Typography.amountInline(size: 14))
-                        .foregroundStyle(DesignTokens.Color.textPrimary)
                 }
+                .buttonStyle(.plain)
+                .disabled(onDrill == nil)
             }
             if breakdown.count > 5 {
                 Text(locale.countinUsesEnglish
@@ -112,7 +132,7 @@ struct CategoryBreakdownChart: View {
     }
 
     private func updateSelection(angle: Double?) {
-        guard let angle else { selectedId = nil; return }
+        guard let angle, !breakdown.isEmpty, total > 0 else { selectedId = nil; return }
         var cumulative: Double = 0
         for slice in breakdown {
             cumulative += slice.total

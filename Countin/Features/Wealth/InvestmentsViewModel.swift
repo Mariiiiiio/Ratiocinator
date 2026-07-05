@@ -18,7 +18,7 @@ final class InvestmentsViewModel {
         do {
             let loaded = try await service.holdingsWithStats()
             summaries = loaded
-            totals = await service.totalsTWD(loaded)   // summary shown in TWD
+            totals = await service.totalsInHomeCurrency(loaded)   // summary in home currency
         } catch {
             self.error = error.localizedDescription
         }

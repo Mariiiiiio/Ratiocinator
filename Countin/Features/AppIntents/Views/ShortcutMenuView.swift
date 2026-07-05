@@ -10,7 +10,6 @@ struct ShortcutMenuView: View {
     let onFixedIncomes: () -> Void
     let onLoans: () -> Void
     let onBalanceAdjustment: () -> Void
-    let onTransfer: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -41,12 +40,6 @@ struct ShortcutMenuView: View {
                     }
                     menuButton("管理預算", icon: "target", color: DesignTokens.Color.warning) {
                         onBudgets()
-                    }
-                }
-
-                Section("資產") {
-                    menuButton("內部轉帳", icon: "arrow.left.arrow.right.circle.fill", color: DesignTokens.Color.transfer) {
-                        onTransfer()
                     }
                 }
 
