@@ -82,6 +82,11 @@ final class AddTransactionViewModel {
     /// Set when the form was filled from a scanned e-invoice: the invoice
     /// number becomes the contentHash so the same receipt can't be saved twice.
     var invoiceContentHash: String?
+    /// Set when the form was pre-filled from a payment-notification screenshot
+    /// (OCR). Recorded as the transaction's 加入管道 (parsingTier .screenshot).
+    var screenshotFilled = false
+    /// Card last-4 recovered from a screenshot; persisted on save.
+    var cardLast4: String?
     /// True when save() found a probable duplicate (±5 min, same amount) and
     /// is waiting for the user to confirm; confirming retries with override.
     var duplicateWarning = false
@@ -335,10 +340,10 @@ final class AddTransactionViewModel {
                     transactionDate: date,
                     isConfirmed: true,
                     confidenceScore: 1.0,
-                    parsingTier: .manual,
+                    parsingTier: screenshotFilled ? .screenshot : .manual,
                     contentHash: invoiceContentHash ?? UUID().uuidString,
                     bankCode: nil,
-                    cardLast4: nil
+                    cardLast4: cardLast4
                 )
                 tx.originalAmount = originalAmount
                 tx.originalCurrency = originalCurrency
@@ -382,5 +387,22 @@ final class AddTransactionViewModel {
         merchantSuggestions = []
         itemSuggestions = []
         invoiceContentHash = nil
+        screenshotFilled = false
+        cardLast4 = nil
+    }
+
+    // MARK: - Screenshot import (截圖帶入)
+
+    /// Pre-fill the form from an OCR-parsed payment-notification screenshot.
+    /// Only overwrites fields the parser actually found.
+    func applyScreenshotResult(_ result: PaymentScreenshotResult) {
+        if let amount = result.amount { self.amount = amount }
+        if let merchant = result.merchantName {
+            merchantName = merchant
+            Task { await refreshItemSuggestions() }
+        }
+        if let date = result.date { self.date = date }
+        if let last4 = result.cardLast4 { cardLast4 = last4 }
+        screenshotFilled = true
     }
 }

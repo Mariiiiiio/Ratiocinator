@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// The flagship manual-entry sheet. Optimised for <3-second add:
 ///   1. Amount field auto-focused on the calculator keypad
@@ -25,6 +26,10 @@ struct AddTransactionView: View {
     @State private var pendingChain = false
     @State private var tagInput = ""
     @State private var templates: [TransactionTemplate] = []
+    @State private var screenshotItem: PhotosPickerItem?
+    @State private var showScreenshotPicker = false
+    @State private var isImportingScreenshot = false
+    @State private var screenshotMessage: String?
 
     init(
         editing: DBTransaction? = nil,
@@ -87,6 +92,39 @@ struct AddTransactionView: View {
                 }
                 // 發票掃描入口暫時下架（2026-07 使用者要求）；EInvoiceScannerView /
                 // EInvoiceParser 保留，要恢復時把工具列按鈕與 sheet 接回來即可。
+                if !vm.isEditing {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if isImportingScreenshot {
+                            ProgressView()
+                        } else {
+                            // 加入管道：刷卡通知截圖 → OCR 自動補齊表單。
+                            // 用 .photosPicker modifier 而非 PhotosPicker 元件：
+                            // 元件放在 sheet 的 toolbar 裡，選完照片會連著把
+                            // 這個 sheet 一起關掉（SwiftUI 已知問題）。
+                            Button {
+                                showScreenshotPicker = true
+                            } label: {
+                                Label(locale.countinUsesEnglish ? "Fill from Screenshot" : "從截圖帶入",
+                                      systemImage: "photo.badge.plus")
+                            }
+                        }
+                    }
+                }
+            }
+            .photosPicker(isPresented: $showScreenshotPicker,
+                          selection: $screenshotItem,
+                          matching: .images)
+            .onChange(of: screenshotItem) { _, item in
+                guard let item else { return }
+                screenshotItem = nil
+                Task { await importScreenshot(item) }
+            }
+            .alert(locale.countinUsesEnglish ? "Screenshot Import" : "截圖帶入",
+                   isPresented: .init(get: { screenshotMessage != nil },
+                                      set: { if !$0 { screenshotMessage = nil } })) {
+                Button("好") { screenshotMessage = nil }
+            } message: {
+                Text(screenshotMessage ?? "")
             }
             .alert("可能重複", isPresented: $vm.duplicateWarning) {
                 Button("仍要儲存", role: .destructive) {
@@ -533,6 +571,36 @@ struct AddTransactionView: View {
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.vertical, DesignTokens.Spacing.md)
+    }
+
+    // MARK: - Screenshot import (截圖帶入)
+
+    /// OCR a payment-notification screenshot and pre-fill the form.
+    private func importScreenshot(_ item: PhotosPickerItem) async {
+        isImportingScreenshot = true
+        defer { isImportingScreenshot = false }
+
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            screenshotMessage = locale.countinUsesEnglish
+                ? "Couldn't load that image."
+                : "無法讀取這張圖片。"
+            return
+        }
+        do {
+            let result = try await PaymentScreenshotParser.parse(imageData: data)
+            guard result.hasAnyField else {
+                screenshotMessage = locale.countinUsesEnglish
+                    ? "No amount or merchant found in this screenshot. Please enter it manually."
+                    : "沒有在截圖裡找到金額或商家，請手動輸入。"
+                return
+            }
+            vm.applyScreenshotResult(result)
+            HapticFeedback.success.play()
+        } catch {
+            screenshotMessage = locale.countinUsesEnglish
+                ? "Couldn't read the screenshot: \(error.localizedDescription)"
+                : "截圖辨識失敗：\(error.localizedDescription)"
+        }
     }
 
     // MARK: - Actions

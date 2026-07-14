@@ -3,6 +3,7 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(ShortcutLaunchRequest.menuPendingKey) private var isShortcutMenuPending = false
     @State private var activeSheet: ShortcutSheet?
@@ -41,6 +42,26 @@ struct MainTabView: View {
         }
         .onChange(of: appState.pendingQuickAdd) { _, _ in
             presentPendingQuickAddIfNeeded()
+        }
+        // 每日自動掃描刷卡截圖：背景任務 (BGTask) 到點自動記錄;沒被系統排到
+        // 執行的話,超過設定時間後首次回到前景就補掃 — 一天最多一次。
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                guard ScreenshotInboxService.shared.shouldScanNow() else { return }
+                Task {
+                    let imported = await ScreenshotInboxService.shared.scanAndAutoImport()
+                    if imported > 0 {
+                        alertMessage = locale.countinUsesEnglish
+                            ? "Auto-logged \(imported) payment screenshot(s). Check the transaction list."
+                            : "已自動記錄 \(imported) 筆刷卡截圖，可到交易列表檢查。"
+                    }
+                }
+            case .background:
+                ScreenshotInboxService.shared.scheduleNextBackgroundScan()
+            default:
+                break
+            }
         }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)

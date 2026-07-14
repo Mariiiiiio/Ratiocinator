@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage(ReminderSettings.hourKey) private var reminderHour = 9
     @AppStorage(AddTransactionViewModel.smartSuggestionsKey) private var smartSuggestions = true
     @AppStorage(AppLock.enabledKey) private var appLockEnabled = false
+    @AppStorage(QuickLogNotificationService.enabledKey) private var quickLogReminder = false
+    @AppStorage(ScreenshotInboxService.enabledKey) private var screenshotAutoScan = false
+    @AppStorage(ScreenshotInboxService.scanHourKey) private var screenshotScanHour = ScreenshotInboxService.defaultScanHour
     @State private var showBalanceAdjustment = false
     @State private var exportURL: URL?
     @State private var isExporting = false
@@ -36,6 +39,57 @@ struct SettingsView: View {
                         Label("帳務校正", systemImage: "equal.circle")
                     }
                     .tint(DesignTokens.Color.textPrimary)
+                }
+
+                Section("自動記帳") {
+                    NavigationLink {
+                        ShortcutAutomationGuideView()
+                    } label: {
+                        Label(locale.countinUsesEnglish ? "Auto-log Card Payments" : "刷卡自動記帳教學",
+                              systemImage: "wand.and.stars")
+                    }
+                    Text(locale.countinUsesEnglish
+                         ? "Set up a Shortcuts “Transaction” automation once — every Apple Pay purchase is then logged automatically."
+                         : "在捷徑建立一次「交易」自動化，之後 Apple Pay 刷卡就會自動記一筆。")
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
+
+                    Toggle(locale.countinUsesEnglish
+                           ? "Daily reminder (reply to log)"
+                           : "每日記帳提醒（通知直接回覆記帳）",
+                           isOn: $quickLogReminder)
+                        .onChange(of: quickLogReminder) { _, _ in
+                            Task { await QuickLogNotificationService.shared.reschedule() }
+                        }
+                    Text(locale.countinUsesEnglish
+                         ? "A daily notification you can reply to directly — type “全家 咖啡 65” on the notification and it's logged without opening the app."
+                         : "每天提醒一次，直接在通知上回覆「全家 咖啡 65」就記完一筆，不用開 App。")
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
+
+                    Toggle(locale.countinUsesEnglish
+                           ? "Auto-detect payment screenshots"
+                           : "自動偵測刷卡截圖",
+                           isOn: $screenshotAutoScan)
+                        .onChange(of: screenshotAutoScan) { _, isOn in
+                            Task { await screenshotToggleChanged(isOn) }
+                        }
+                    if screenshotAutoScan {
+                        Picker(locale.countinUsesEnglish ? "Daily scan time" : "每日掃描時間",
+                               selection: $screenshotScanHour) {
+                            ForEach(0..<24, id: \.self) { h in
+                                Text(String(format: "%02d:00", h)).tag(h)
+                            }
+                        }
+                        .onChange(of: screenshotScanHour) { _, _ in
+                            ScreenshotInboxService.shared.scheduleNextBackgroundScan()
+                        }
+                    }
+                    Text(locale.countinUsesEnglish
+                         ? "Around the chosen time, new payment-notification screenshots are scanned and logged automatically in the background (you'll get a summary notification). iOS decides the exact run moment; if it doesn't run, opening the app after that time catches up — once per day."
+                         : "到了設定時間，會自動在背景找出新的刷卡通知截圖並直接記錄，完成後以通知告知筆數。實際執行時機由 iOS 決定；若背景沒執行到，超過該時間後打開 App 會自動補記（每天最多一次）。")
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.Color.textTertiary)
                 }
 
                 Section("幣別") {
@@ -127,6 +181,7 @@ struct SettingsView: View {
                             await SubscriptionNotificationService.shared.reschedule()
                             await MonthlyReportNotificationService.shared.scheduleNextMonthlyReminder()
                             await LoanNotificationService.shared.reschedule()
+                            await QuickLogNotificationService.shared.reschedule()
                         }
                     }
                     Text(locale.countinUsesEnglish
@@ -195,6 +250,23 @@ struct SettingsView: View {
                 Text(dataMessage ?? "")
             }
         }
+    }
+
+    /// 開啟自動偵測時請求相簿權限（拒絕就把開關撥回去），並重設掃描游標
+    /// （只掃「開啟之後」的新截圖，不回掃整個相簿）。
+    private func screenshotToggleChanged(_ isOn: Bool) async {
+        if isOn {
+            let granted = await ScreenshotInboxService.shared.requestAuthorization()
+            guard granted else {
+                screenshotAutoScan = false
+                dataMessage = locale.countinUsesEnglish
+                    ? "Photo library access is required. Enable it in Settings → Privacy → Photos."
+                    : "需要相簿存取權限，請到「設定 → 隱私權 → 照片」開啟。"
+                return
+            }
+            ScreenshotInboxService.shared.resetCursor()
+        }
+        ScreenshotInboxService.shared.scheduleNextBackgroundScan()
     }
 
     private func importCSV(from url: URL) async {

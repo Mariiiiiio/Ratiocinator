@@ -81,6 +81,7 @@ enum ParsingTier: String, Codable, Sendable {
     case ruleEngine = "ruleEngine"
     case keyword    = "keyword"
     case manual     = "manual"
+    case screenshot = "screenshot"  // 加入管道：刷卡通知截圖 OCR 帶入
 }
 
 // MARK: - DBTransaction Model
