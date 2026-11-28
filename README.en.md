@@ -24,8 +24,6 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 
 </div>
 
----
-
 ## ✨ Features
 ### 📒 Budgeting module
 
@@ -65,8 +63,6 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 - Traditional Chinese / English interface
 - Switchable display currency (NT$ / $ / ¥ / € / HK$ / CN¥ / £ / ₩)
 - Dark mode, Dynamic Type, first-launch onboarding, Firebase sign-in
-
----
 
 ## 📲 Install on your iPhone
 Countin isn't on the App Store yet. You can install it on your iPhone with your own Mac and a free Apple ID.
