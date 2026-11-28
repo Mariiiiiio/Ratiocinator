@@ -95,7 +95,7 @@ struct BootstrapView: View {
                 Image(systemName: "chart.line.uptrend.xyaxis.circle.fill")
                     .font(.system(size: 60))
                     .foregroundStyle(DesignTokens.Color.accent)
-                Text("Countin")
+                Text("Ratiocinator")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                 ProgressView()
             }

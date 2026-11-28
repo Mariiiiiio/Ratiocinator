@@ -52,7 +52,7 @@ struct ShortcutMenuView: View {
                     }
                 }
             }
-            .navigationTitle("Countin 功能選單")
+            .navigationTitle("Ratiocinator 功能選單")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -45,7 +45,7 @@ struct OnboardingView: View {
     private var welcomePage: some View {
         page(
             icon: "chart.line.uptrend.xyaxis.circle.fill",
-            title: "Countin",
+            title: "Ratiocinator",
             subtitle: locale.countinUsesEnglish ? "Make your money speak" : "讓你的資金自己說話",
             body: locale.countinUsesEnglish
                 ? "A simple manual ledger. Log income and spending in seconds. Your data stays on your device (and your private iCloud once enabled)."

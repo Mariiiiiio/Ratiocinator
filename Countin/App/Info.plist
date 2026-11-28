@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Countin</string>
+	<string>Ratiocinator</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -50,7 +50,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>自動偵測刷卡通知截圖以快速記帳。</string>
 	<key>NSPrivacyUsageDescription</key>
-	<string>Countin 將您的記帳資料儲存在本機資料庫。</string>
+	<string>Ratiocinator 將您的記帳資料儲存在本機資料庫。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>

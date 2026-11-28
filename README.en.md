@@ -1,6 +1,8 @@
 <div align="center">
 
-# 💰 Countin
+# 💰 Ratiocinator
+
+<sub>*ra·ti·o·ci·na·tor* — Latin for "one who keeps the accounts"</sub>
 
 **Let your money speak for itself**
 
@@ -14,7 +16,7 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 Website](https://mariiiiiio.github.io/countin-personal-assistant/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone)
+**[🌐 Website](https://mariiiiiio.github.io/ratiocinator/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone)
 
 <br>
 
@@ -65,7 +67,7 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 - Dark mode, Dynamic Type, first-launch onboarding, Firebase sign-in
 
 ## 📲 Install on your iPhone
-Countin isn't on the App Store yet. You can install it on your iPhone with your own Mac and a free Apple ID.
+Ratiocinator isn't on the App Store yet. You can install it on your iPhone with your own Mac and a free Apple ID.
 
 **You need**: a Mac with Xcode 16 or later, an iPhone on iOS 17 or later, and an Apple ID (a free one works)
 
@@ -73,7 +75,7 @@ Countin isn't on the App Store yet. You can install it on your iPhone with your 
 2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and generate the project:
    ```bash
    brew install xcodegen
-   cd countin-personal-assistant
+   cd ratiocinator
    xcodegen generate
    open Countin.xcodeproj
    ```

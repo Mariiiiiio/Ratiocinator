@@ -1,4 +1,4 @@
-# Countin Architecture
+# Ratiocinator Architecture
 
 [中文](ARCHITECTURE.md) · **English**
 

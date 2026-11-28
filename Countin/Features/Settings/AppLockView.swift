@@ -29,7 +29,7 @@ enum AppLock {
             return try await context.evaluatePolicy(
                 .deviceOwnerAuthentication,
                 localizedReason: AppLanguage.currentLocale.countinUsesEnglish
-                    ? "Unlock Countin" : "解鎖 Countin"
+                    ? "Unlock Ratiocinator" : "解鎖 Ratiocinator"
             )
         } catch {
             return false
@@ -80,7 +80,7 @@ struct AppLockGate<Content: View>: View {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(DesignTokens.Color.accent)
-                Text("Countin")
+                Text("Ratiocinator")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                 Button {
                     Task { await unlock() }

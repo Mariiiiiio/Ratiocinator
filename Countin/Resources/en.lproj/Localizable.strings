@@ -41,7 +41,7 @@
 "月報歷史" = "Monthly Reports";
 "查看 / 重算" = "View / Recalculate";
 "尚無月報" = "No Monthly Reports";
-"每月 1 號會自動產生上個月報告，也可以手動重算指定月份。" = "On the first day of each month, Countin automatically generates the previous month's report. You can also recalculate a specific month manually.";
+"每月 1 號會自動產生上個月報告，也可以手動重算指定月份。" = "On the first day of each month, Ratiocinator automatically generates the previous month's report. You can also recalculate a specific month manually.";
 "手動重算" = "Recalculate";
 "歷史月報" = "Report History";
 "產生於 %@" = "Generated %@";
@@ -145,7 +145,7 @@
 "套用" = "Apply";
 
 "尚無預算" = "No Budgets";
-"為任一分類設定每月預算，超支會在 Dashboard 提醒你" = "Set a monthly budget for any category. Countin will alert you when you overspend.";
+"為任一分類設定每月預算，超支會在 Dashboard 提醒你" = "Set a monthly budget for any category. Ratiocinator will alert you when you overspend.";
 "新增預算" = "Add Budget";
 "編輯預算" = "Edit Budget";
 "分類" = "Category";
@@ -180,7 +180,7 @@
 "網址（選填）" = "Website (Optional)";
 
 "尚無固定收入" = "No Fixed Income";
-"設定薪資、接案或其他每月固定入帳，系統會在入帳日自動建立收入交易。" = "Set up salary, freelance income, or other recurring monthly income. Countin creates income transactions on posting dates.";
+"設定薪資、接案或其他每月固定入帳，系統會在入帳日自動建立收入交易。" = "Set up salary, freelance income, or other recurring monthly income. Ratiocinator creates income transactions on posting dates.";
 "新增固定收入" = "Add Fixed Income";
 "收入來源" = "Income Sources";
 "固定收入錯誤" = "Fixed Income Error";
@@ -204,14 +204,14 @@
 "信箱" = "Email";
 "使用者 ID" = "User ID";
 "登出" = "Sign Out";
-"登出 Countin？" = "Sign out of Countin?";
+"登出 Ratiocinator？" = "Sign out of Ratiocinator?";
 "這只會清除本機登入狀態，不會刪除你的記帳資料或 iCloud 資料。重新登入後會再次同步。" = "This only clears local sign-in state. It will not delete your accounting data or iCloud data. Signing in again will sync again.";
 
 "讓記帳變直覺" = "Accounting, made intuitive";
-"您的記帳資料將同步至您個人的 iCloud Private Database。Countin 不會看到您的資料。" = "Your accounting data syncs to your personal iCloud Private Database. Countin cannot see your data.";
+"您的記帳資料將同步至您個人的 iCloud Private Database。Ratiocinator 不會看到您的資料。" = "Your accounting data syncs to your personal iCloud Private Database. Ratiocinator cannot see your data.";
 "略過登入（DEBUG）" = "Skip Sign-In (DEBUG)";
 
-"Countin 功能選單" = "Countin Menu";
+"Ratiocinator 功能選單" = "Ratiocinator Menu";
 "記帳" = "Accounting";
 "完整記支出" = "Full Expense Entry";
 "完整記收入" = "Full Income Entry";

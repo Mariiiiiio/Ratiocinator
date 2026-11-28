@@ -17,7 +17,7 @@ struct AccountView: View {
             actionsSection
         }
         .navigationTitle("帳號")
-        .alert("登出 Countin？", isPresented: $showSignOutAlert) {
+        .alert("登出 Ratiocinator？", isPresented: $showSignOutAlert) {
             Button("取消", role: .cancel) {}
             Button("登出", role: .destructive) {
                 Task { await auth.signOut() }

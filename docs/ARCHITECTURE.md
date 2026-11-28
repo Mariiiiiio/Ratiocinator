@@ -1,4 +1,4 @@
-# Countin 架構
+# Ratiocinator 架構
 
 **中文** · [English](ARCHITECTURE.en.md)
 

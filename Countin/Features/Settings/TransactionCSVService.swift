@@ -62,7 +62,7 @@ final class TransactionCSVService: @unchecked Sendable {
             .replacingOccurrences(of: ":", with: "-")
             .replacingOccurrences(of: " ", with: "_")
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Countin-\(stamp).csv")
+            .appendingPathComponent("Ratiocinator-\(stamp).csv")
         try csv.data(using: .utf8)?.write(to: url)
         return url
     }

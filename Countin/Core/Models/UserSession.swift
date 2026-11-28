@@ -16,6 +16,6 @@ struct UserSession: Sendable, Equatable {
     var displayLabel: String {
         if let displayName, !displayName.isEmpty { return displayName }
         if let email, !email.isEmpty { return email }
-        return isAnonymous ? "訪客" : "Countin 使用者"
+        return isAnonymous ? "訪客" : "Ratiocinator 使用者"
     }
 }

@@ -120,7 +120,7 @@ final class ScreenshotInboxService {
         guard await ensureNotificationPermission() else { return }
         let content = UNMutableNotificationContent()
         content.title = "已自動記錄 \(count) 筆刷卡截圖"
-        content.body = "來自刷卡通知截圖，點開 Countin 檢查金額與分類是否正確。"
+        content.body = "來自刷卡通知截圖，點開 Ratiocinator 檢查金額與分類是否正確。"
         content.sound = .default
         content.threadIdentifier = "countin.screenshotScan"
         let request = UNNotificationRequest(

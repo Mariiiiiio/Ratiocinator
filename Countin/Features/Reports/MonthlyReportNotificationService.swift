@@ -44,8 +44,8 @@ final class MonthlyReportNotificationService: @unchecked Sendable {
         center.removePendingNotificationRequests(withIdentifiers: ["monthly-report-reminder"])
 
         let content = UNMutableNotificationContent()
-        content.title = "Countin 月報時間"
-        content.body = "打開 Countin 查看上個月的收入、支出、結餘與重點分析。"
+        content.title = "Ratiocinator 月報時間"
+        content.body = "打開 Ratiocinator 查看上個月的收入、支出、結餘與重點分析。"
         content.sound = .default
         content.threadIdentifier = "countin.monthlyReport"
 

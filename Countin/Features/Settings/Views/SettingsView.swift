@@ -173,8 +173,8 @@ struct SettingsView: View {
                     HStack {
                         Text("資料")
                         InfoDot(text: locale.countinUsesEnglish
-                                ? "A full database backup is written daily to Files → On My iPhone → Countin → Backups (newest 7 kept). CSV export/import covers spreadsheets and moving from other apps; duplicate rows are skipped on import."
-                                : "App 每天會自動把完整資料庫備份到「檔案」→ 我的 iPhone → Countin → Backups（保留最近 7 份）。CSV 匯出/匯入用於試算表與從其他 App 搬家，匯入時重複列自動略過。")
+                                ? "A full database backup is written daily to Files → On My iPhone → Ratiocinator → Backups (newest 7 kept). CSV export/import covers spreadsheets and moving from other apps; duplicate rows are skipped on import."
+                                : "App 每天會自動把完整資料庫備份到「檔案」→ 我的 iPhone → Ratiocinator → Backups（保留最近 7 份）。CSV 匯出/匯入用於試算表與從其他 App 搬家，匯入時重複列自動略過。")
                     }
                 }
 

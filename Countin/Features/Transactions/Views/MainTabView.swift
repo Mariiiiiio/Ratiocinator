@@ -69,7 +69,7 @@ struct MainTabView: View {
         .sheet(item: $repeatSeed) { seed in
             AddTransactionView(seed: seed) { _ in }
         }
-        .alert("Countin", isPresented: alertBinding) {
+        .alert("Ratiocinator", isPresented: alertBinding) {
             Button(LocalizedStringKey("好")) { alertMessage = nil }
         } message: {
             Text(alertMessage ?? "")

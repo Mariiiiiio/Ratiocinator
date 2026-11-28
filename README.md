@@ -1,6 +1,8 @@
 <div align="center">
 
-# 💰 Countin
+# 💰 Ratiocinator
+
+<sub>*ra·ti·o·ci·na·tor* — 拉丁文「記帳的人、計算者」</sub>
 
 **讓你的資金自己說話**
 
@@ -14,7 +16,7 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 產品網站](https://mariiiiiio.github.io/countin-personal-assistant/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone)
+**[🌐 產品網站](https://mariiiiiio.github.io/ratiocinator/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone)
 
 <br>
 
@@ -67,7 +69,7 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 
 ## 📲 安裝到 iPhone
 
-Countin 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple ID 就能裝到 iPhone 上。
+Ratiocinator 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple ID 就能裝到 iPhone 上。
 
 **你需要**：一台裝有 Xcode 16 以上的 Mac、iOS 17 以上的 iPhone、一個 Apple ID（免費即可）
 
@@ -75,7 +77,7 @@ Countin 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple ID �
 2. 安裝 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 並產生專案檔：
    ```bash
    brew install xcodegen
-   cd countin-personal-assistant
+   cd ratiocinator
    xcodegen generate
    open Countin.xcodeproj
    ```

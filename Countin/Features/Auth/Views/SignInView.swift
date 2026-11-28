@@ -52,7 +52,7 @@ struct SignInView: View {
             Image(systemName: "chart.line.uptrend.xyaxis.circle.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(DesignTokens.Color.accent)
-            Text("Countin")
+            Text("Ratiocinator")
                 .font(DesignTokens.Typography.titleHero)
             Text("讓記帳變直覺")
                 .font(DesignTokens.Typography.body)

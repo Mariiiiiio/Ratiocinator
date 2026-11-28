@@ -40,7 +40,7 @@ targets:
     info:
       path: Countin/App/Info.plist
       properties:
-        CFBundleDisplayName: Countin
+        CFBundleDisplayName: Ratiocinator
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
@@ -51,7 +51,7 @@ targets:
         UILaunchScreen:
           UIColorName: ""
           UIImageName: ""
-        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫。
+        NSPrivacyUsageDescription: Ratiocinator 將您的記帳資料儲存在本機資料庫。
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSFaceIDUsageDescription: 使用 Face ID 解鎖 App，保護你的記帳與投資資料。
@@ -109,7 +109,7 @@ targets:
     info:
       path: CountinWidget/Info.plist
       properties:
-        CFBundleDisplayName: Countin
+        CFBundleDisplayName: Ratiocinator
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
