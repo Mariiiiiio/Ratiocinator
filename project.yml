@@ -1,0 +1,161 @@
+name: Countin
+options:
+  bundleIdPrefix: com.countin
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ENABLE_PREVIEWS: YES
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: "6.29.3"
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: "11.0.0"
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "7.1.0"
+
+targets:
+  Countin:
+    type: application
+    platform: iOS
+    bundleId: com.countin.app
+    deploymentTarget: "17.0"
+    sources:
+      - path: Countin
+    resources:
+      - path: Countin/Resources
+    info:
+      path: Countin/App/Info.plist
+      properties:
+        CFBundleDisplayName: Countin
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleDefault
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UILaunchScreen:
+          UIColorName: ""
+          UIImageName: ""
+        NSPrivacyUsageDescription: Countin 將您的記帳資料儲存在本機資料庫。
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSFaceIDUsageDescription: 使用 Face ID 解鎖 App，保護你的記帳與投資資料。
+        NSCameraUsageDescription: 使用相機掃描統一發票 QR Code 以快速記帳。
+        NSPhotoLibraryUsageDescription: 自動偵測刷卡通知截圖以快速記帳。
+        UIBackgroundModes:
+          - processing
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.countin.app.screenshotScan
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.687566605539-qrvqhc4kq4i5uju2urgvgj58flebvo9b
+          - CFBundleURLSchemes:
+              - countin
+    entitlements:
+      path: Countin/App/Countin.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.countin.app
+        com.apple.security.application-groups:
+          - group.com.countin.app
+    dependencies:
+      - target: CountinWidget
+        embed: true
+        codeSign: true
+      - package: GRDB
+        product: GRDB
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: GoogleSignIn
+        product: GoogleSignInSwift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app
+        INFOPLIST_FILE: Countin/App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Countin/App/Countin.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # DEVELOPMENT_TEAM left blank intentionally — set it via Xcode's
+        # "Signing & Capabilities" GUI (Automatically manage signing) so the
+        # team isn't checked into version control.
+
+  CountinWidget:
+    type: app-extension
+    platform: iOS
+    bundleId: com.countin.app.widget
+    deploymentTarget: "17.0"
+    sources:
+      - path: CountinWidget
+    info:
+      path: CountinWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Countin
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: CountinWidget/CountinWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.countin.app
+    dependencies:
+      - package: GRDB
+        product: GRDB
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.widget
+        INFOPLIST_FILE: CountinWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: CountinWidget/CountinWidget.entitlements
+        SKIP_INSTALL: YES
+
+  CountinUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    bundleId: com.countin.app.uitests
+    deploymentTarget: "17.0"
+    sources:
+      - path: CountinUITests
+    dependencies:
+      - target: Countin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Countin
+
+  CountinTests:
+    type: bundle.unit-test
+    platform: iOS
+    bundleId: com.countin.app.tests
+    deploymentTarget: "17.0"
+    sources:
+      - path: CountinTests
+    dependencies:
+      - target: Countin
+      - package: GRDB
+        product: GRDB
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.tests
+        GENERATE_INFOPLIST_FILE: YES
