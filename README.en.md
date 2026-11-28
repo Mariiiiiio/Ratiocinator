@@ -8,7 +8,7 @@
 
 A local-first iOS personal finance app — manual entry at the core, fast capture channels × cash-flow stress test × investment tracking
 
-[中文](README.md) · **English**
+
 
 ![Platform](https://img.shields.io/badge/platform-iOS%2017%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?logo=swift)
@@ -16,7 +16,8 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 Website](https://mariiiiiio.github.io/ratiocinator/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone)
+**[🌐 Website](https://mariiiiiio.github.io/ratiocinator/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone) · [中文](README.md) · **English**
+
 
 <br>
 
