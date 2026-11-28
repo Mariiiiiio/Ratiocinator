@@ -27,7 +27,6 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ---
 
 ## ✨ Features
-
 ### 📒 Budgeting module
 
 | | |
@@ -70,7 +69,6 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ---
 
 ## 📲 Install on your iPhone
-
 Countin isn't on the App Store yet. You can install it on your iPhone with your own Mac and a free Apple ID.
 
 **You need**: a Mac with Xcode 16 or later, an iPhone on iOS 17 or later, and an Apple ID (a free one works)
@@ -91,7 +89,6 @@ Countin isn't on the App Store yet. You can install it on your iPhone with your 
 > Apps installed with a free Apple ID need reinstalling every 7 days. For automatic refreshes, use [AltStore](https://altstore.io) or [SideStore](https://sidestore.io).
 
 ## 🏗 Architecture
-
 ```mermaid
 flowchart LR
     subgraph Entry
