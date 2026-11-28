@@ -12,10 +12,9 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?logo=swift)
 ![UI](https://img.shields.io/badge/UI-SwiftUI-purple)
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
-![Tests](https://img.shields.io/badge/tests-89%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 產品網站](https://mariiiiiio.github.io/countin-personal-assistant/)** · [系統架構](docs/ARCHITECTURE.md) · [自己建置](#-開始使用)
+**[🌐 產品網站](https://mariiiiiio.github.io/countin-personal-assistant/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone)
 
 <br>
 
@@ -70,29 +69,26 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 
 ---
 
-## 📱 需求
+## 📲 安裝到 iPhone
 
-| 項目 | 版本 |
-|---|---|
-| iOS | 17.0+ |
-| Xcode | 16+ |
-| Swift | 6.0 |
+Countin 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple ID 就能裝到 iPhone 上。
 
-## 🚀 開始使用
+**你需要**：一台裝有 Xcode 16 以上的 Mac、iOS 17 以上的 iPhone、一個 Apple ID（免費即可）
 
-```bash
-git clone https://github.com/Mariiiiiio/countin-personal-assistant.git
-cd countin-personal-assistant
-brew install xcodegen   # 專案檔由 project.yml 產生
-xcodegen generate
-open Countin.xcodeproj
-```
+1. 下載原始碼：點右上角 **Code → Download ZIP** 並解壓縮，或使用 `git clone`
+2. 安裝 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 並產生專案檔：
+   ```bash
+   brew install xcodegen
+   cd countin-personal-assistant
+   xcodegen generate
+   open Countin.xcodeproj
+   ```
+3. 到 [Firebase Console](https://console.firebase.google.com) 建立 iOS App，下載 `GoogleService-Info.plist` 放到 `Countin/` 資料夾；再把 `project.yml` 與 `Countin/App/Info.plist` 裡的 `com.googleusercontent.apps.…` 換成 plist 中的 `REVERSED_CLIENT_ID`
+4. 用傳輸線接上 iPhone，在 Xcode 上方選擇你的 iPhone（第一次需在 iPhone 的 **設定 → 隱私權與安全性 → 開發者模式** 開啟）
+5. **Signing & Capabilities** → Team 選你的 Apple ID → 按 **⌘R** 安裝
+6. 第一次開啟時，到 iPhone 的 **設定 → 一般 → VPN 與裝置管理** 信任你的開發者帳號
 
-1. 到 [Firebase Console](https://console.firebase.google.com) 建立 iOS App，下載自己的 `GoogleService-Info.plist` 放到 `Countin/`（已列入 `.gitignore`）
-2. 把 `project.yml` 與 `Countin/App/Info.plist` 裡的 `com.googleusercontent.apps.…` URL Scheme 換成你 plist 中的 `REVERSED_CLIENT_ID`
-3. Xcode → **Signing & Capabilities** → 選擇你的 Team → **⌘R** 執行。
-
-> 側載安裝:以 `Debug-iphoneos` 真機建置打包成 `Payload/*.app` 結構的 `.ipa`,即可透過 AltStore 匯入(免費帳號 7 天需 refresh)。
+> 免費 Apple ID 安裝的 App 每 7 天需要重新安裝一次。想要自動續簽，可以改用 [AltStore](https://altstore.io) 或 [SideStore](https://sidestore.io)。
 
 ## 🏗 架構
 
@@ -142,15 +138,6 @@ docs/               # 架構文件與產品網站（GitHub Pages）
 ```
 
 **技術棧**：SwiftUI · `@Observable` MVVM · GRDB（本地優先）· App Intents · BGTaskScheduler · Vision OCR · UserNotifications · Swift Charts
-
-## 🧪 測試
-
-```bash
-xcodebuild test -project Countin.xcodeproj -scheme Countin \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
-```
-
-89 個單元測試,聚焦金流邏輯:現金流預測、壓力分級、平均成本損益、截圖解析、幣別格式化、借還款、帳務校正。
 
 ## 🔒 隱私
 

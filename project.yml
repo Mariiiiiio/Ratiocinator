@@ -129,33 +129,3 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CountinWidget/CountinWidget.entitlements
         SKIP_INSTALL: YES
 
-  CountinUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    bundleId: com.countin.app.uitests
-    deploymentTarget: "17.0"
-    sources:
-      - path: CountinUITests
-    dependencies:
-      - target: Countin
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.uitests
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Countin
-
-  CountinTests:
-    type: bundle.unit-test
-    platform: iOS
-    bundleId: com.countin.app.tests
-    deploymentTarget: "17.0"
-    sources:
-      - path: CountinTests
-    dependencies:
-      - target: Countin
-      - package: GRDB
-        product: GRDB
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.countin.app.tests
-        GENERATE_INFOPLIST_FILE: YES

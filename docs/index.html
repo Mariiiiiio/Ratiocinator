@@ -179,6 +179,7 @@
     <li><a href="#channels">記帳方式</a></li>
     <li><a href="#privacy">隱私</a></li>
     <li><a href="#architecture">架構</a></li>
+    <li><a href="#install">安裝</a></li>
   </ul>
   <div class="nav-end">
     <a class="lang" href="en/" lang="en" hreflang="en">English</a>
@@ -196,8 +197,8 @@
       <h1>這筆錢，<br><em>現在花得起嗎？</em></h1>
       <p class="lead">Countin 把你記下的每一筆收支、訂閱、薪水與借還款，排成未來 90 天的現金流。花錢之前先試算，用綠、黃、紅三種顏色告訴你結果。</p>
       <div class="actions">
-        <a class="btn btn-solid" href="https://github.com/Mariiiiiio/countin-personal-assistant">在 GitHub 查看原始碼</a>
-        <a class="btn" href="#architecture">看系統架構</a>
+        <a class="btn btn-solid" href="#install">安裝到 iPhone</a>
+        <a class="btn" href="https://github.com/Mariiiiiio/countin-personal-assistant">在 GitHub 查看</a>
       </div>
     </div>
 
@@ -343,25 +344,26 @@
     <p class="arch-link">完整的架構圖與資料流：<a href="https://github.com/Mariiiiiio/countin-personal-assistant/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a></p>
   </section>
 
-  <section class="wrap block" id="build">
+  <section class="wrap block" id="install">
     <div class="build">
       <div>
-        <h2 style="font-size:clamp(2rem,3.6vw,2.8rem)">自己建置</h2>
+        <h2 style="font-size:clamp(2rem,3.6vw,2.8rem)">安裝到 iPhone</h2>
+        <p style="color:var(--muted)">Countin 目前沒有上架 App Store。用你自己的 Mac 和免費 Apple ID，就能裝到 iPhone 上。</p>
         <ol>
-          <li>需要 Xcode 16 與 XcodeGen</li>
+          <li>準備一台裝有 Xcode 16 的 Mac 與 iOS 17 以上的 iPhone</li>
           <li>到 Firebase Console 建立 iOS App，把 <span class="num">GoogleService-Info.plist</span> 放進 <span class="num">Countin/</span></li>
-          <li>在 Signing &amp; Capabilities 選擇你的 Team，按 ⌘R</li>
+          <li>接上 iPhone，在 iPhone 開啟 設定 → 隱私權與安全性 → 開發者模式</li>
+          <li>在 Signing &amp; Capabilities 選你的 Apple ID，按 ⌘R 安裝</li>
+          <li>到 設定 → 一般 → VPN 與裝置管理 信任你的帳號</li>
         </ol>
+        <p style="color:var(--muted);font-size:.9rem">免費 Apple ID 安裝的 App 每 7 天需重新安裝；想自動續簽可改用 <a href="https://altstore.io">AltStore</a> 或 <a href="https://sidestore.io">SideStore</a>。</p>
       </div>
-<pre><span class="c"># 取得原始碼並產生專案檔</span>
+<pre><span class="c"># 下載原始碼並產生專案檔</span>
 git clone https://github.com/Mariiiiiio/countin-personal-assistant.git
 cd countin-personal-assistant
+brew install xcodegen
 xcodegen generate
-open Countin.xcodeproj
-
-<span class="c"># 執行單元測試</span>
-xcodebuild test -project Countin.xcodeproj -scheme Countin \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'</pre>
+open Countin.xcodeproj</pre>
     </div>
   </section>
 </main>

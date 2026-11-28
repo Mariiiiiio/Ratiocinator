@@ -12,10 +12,9 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?logo=swift)
 ![UI](https://img.shields.io/badge/UI-SwiftUI-purple)
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
-![Tests](https://img.shields.io/badge/tests-89%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 Website](https://mariiiiiio.github.io/countin-personal-assistant/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Build it](#-getting-started)
+**[🌐 Website](https://mariiiiiio.github.io/countin-personal-assistant/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone)
 
 <br>
 
@@ -70,29 +69,26 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 
 ---
 
-## 📱 Requirements
+## 📲 Install on your iPhone
 
-| | Version |
-|---|---|
-| iOS | 17.0+ |
-| Xcode | 16+ |
-| Swift | 6.0 |
+Countin isn't on the App Store yet. You can install it on your iPhone with your own Mac and a free Apple ID.
 
-## 🚀 Getting started
+**You need**: a Mac with Xcode 16 or later, an iPhone on iOS 17 or later, and an Apple ID (a free one works)
 
-```bash
-git clone https://github.com/Mariiiiiio/countin-personal-assistant.git
-cd countin-personal-assistant
-brew install xcodegen   # the Xcode project is generated from project.yml
-xcodegen generate
-open Countin.xcodeproj
-```
+1. Get the source: click **Code → Download ZIP** at the top right and unzip it, or use `git clone`
+2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and generate the project:
+   ```bash
+   brew install xcodegen
+   cd countin-personal-assistant
+   xcodegen generate
+   open Countin.xcodeproj
+   ```
+3. Create an iOS app in the [Firebase Console](https://console.firebase.google.com), download its `GoogleService-Info.plist` into the `Countin/` folder, then replace `com.googleusercontent.apps.…` in `project.yml` and `Countin/App/Info.plist` with the `REVERSED_CLIENT_ID` from that plist
+4. Connect your iPhone with a cable and select it at the top of Xcode (the first time, turn on **Settings → Privacy & Security → Developer Mode** on the iPhone)
+5. **Signing & Capabilities** → set Team to your Apple ID → press **⌘R** to install
+6. On first launch, go to **Settings → General → VPN & Device Management** on the iPhone and trust your developer account
 
-1. Create an iOS app in the [Firebase Console](https://console.firebase.google.com), download your own `GoogleService-Info.plist` and put it in `Countin/` (it is git-ignored)
-2. Replace the `com.googleusercontent.apps.…` URL scheme in `project.yml` and `Countin/App/Info.plist` with the `REVERSED_CLIENT_ID` from your plist
-3. Xcode → **Signing & Capabilities** → choose your team → **⌘R**
-
-> Sideloading: build for a device (`Debug-iphoneos`), package it as a `Payload/*.app` `.ipa`, and import it with AltStore (free accounts need a refresh every 7 days).
+> Apps installed with a free Apple ID need reinstalling every 7 days. For automatic refreshes, use [AltStore](https://altstore.io) or [SideStore](https://sidestore.io).
 
 ## 🏗 Architecture
 
@@ -142,15 +138,6 @@ docs/               # Architecture docs and the product website (GitHub Pages)
 ```
 
 **Stack**: SwiftUI · `@Observable` MVVM · GRDB (local-first) · App Intents · BGTaskScheduler · Vision OCR · UserNotifications · Swift Charts
-
-## 🧪 Tests
-
-```bash
-xcodebuild test -project Countin.xcodeproj -scheme Countin \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
-```
-
-89 unit tests focused on money logic: cash-flow projection, stress grading, average-cost P&L, screenshot parsing, currency formatting, loans and balance adjustment.
 
 ## 🔒 Privacy
 

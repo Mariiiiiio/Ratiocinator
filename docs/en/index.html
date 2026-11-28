@@ -179,6 +179,7 @@
     <li><a href="#channels">Logging</a></li>
     <li><a href="#privacy">Privacy</a></li>
     <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#install">Install</a></li>
   </ul>
   <div class="nav-end">
     <a class="lang" href="../" lang="zh-Hant" hreflang="zh-Hant">中文</a>
@@ -196,8 +197,8 @@
       <h1>Can you afford<br><em>it right now?</em></h1>
       <p class="lead">Countin lays out every expense, subscription, paycheck and loan you record as a 90-day cash-flow forecast. Test a purchase before you make it, and get the answer in green, yellow or red.</p>
       <div class="actions">
-        <a class="btn btn-solid" href="https://github.com/Mariiiiiio/countin-personal-assistant">View source on GitHub</a>
-        <a class="btn" href="#architecture">See the architecture</a>
+        <a class="btn btn-solid" href="#install">Install on iPhone</a>
+        <a class="btn" href="https://github.com/Mariiiiiio/countin-personal-assistant">View on GitHub</a>
       </div>
     </div>
 
@@ -343,25 +344,26 @@
     <p class="arch-link">Full diagrams and data flow: <a href="https://github.com/Mariiiiiio/countin-personal-assistant/blob/main/docs/ARCHITECTURE.en.md">docs/ARCHITECTURE.en.md</a></p>
   </section>
 
-  <section class="wrap block" id="build">
+  <section class="wrap block" id="install">
     <div class="build">
       <div>
-        <h2 style="font-size:clamp(2rem,3.6vw,2.8rem)">Build it yourself</h2>
+        <h2 style="font-size:clamp(2rem,3.6vw,2.8rem)">Install on your iPhone</h2>
+        <p style="color:var(--muted)">Countin isn't on the App Store yet. Install it with your own Mac and a free Apple ID.</p>
         <ol>
-          <li>You need Xcode 16 and XcodeGen</li>
+          <li>Have a Mac with Xcode 16 and an iPhone on iOS 17 or later</li>
           <li>Create an iOS app in the Firebase Console and put its <span class="num">GoogleService-Info.plist</span> in <span class="num">Countin/</span></li>
-          <li>Pick your team under Signing &amp; Capabilities and press ⌘R</li>
+          <li>Connect your iPhone and turn on Settings → Privacy &amp; Security → Developer Mode</li>
+          <li>Pick your Apple ID under Signing &amp; Capabilities and press ⌘R to install</li>
+          <li>Trust your account in Settings → General → VPN &amp; Device Management</li>
         </ol>
+        <p style="color:var(--muted);font-size:.9rem">Apps installed with a free Apple ID need reinstalling every 7 days. For automatic refreshes, use <a href="https://altstore.io">AltStore</a> or <a href="https://sidestore.io">SideStore</a>.</p>
       </div>
-<pre><span class="c"># Get the source and generate the project</span>
+<pre><span class="c"># Download the source and generate the project</span>
 git clone https://github.com/Mariiiiiio/countin-personal-assistant.git
 cd countin-personal-assistant
+brew install xcodegen
 xcodegen generate
-open Countin.xcodeproj
-
-<span class="c"># Run the unit tests</span>
-xcodebuild test -project Countin.xcodeproj -scheme Countin \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'</pre>
+open Countin.xcodeproj</pre>
     </div>
   </section>
 </main>
