@@ -7,12 +7,12 @@
 ```mermaid
 flowchart TB
     subgraph Entry["Entry points"]
-        UI["SwiftUI App<br/>CountinApp · AppLockGate"]
+        UI["SwiftUI App<br/>RatiocinatorApp · AppLockGate"]
         Intents["Siri / Shortcuts<br/>App Intents"]
         Notif["Notification reply<br/>UNNotification"]
         BG["Background screenshot scan<br/>BGTaskScheduler"]
-        URL["URL Scheme<br/>countin://add"]
-        Widget["CountinWidget<br/>WidgetKit"]
+        URL["URL Scheme<br/>ratiocinator://add"]
+        Widget["RatiocinatorWidget<br/>WidgetKit"]
     end
 
     subgraph Auth["Sign-in"]
@@ -56,7 +56,7 @@ flowchart TB
     end
 
     subgraph Storage["On-device storage"]
-        SQLite[("SQLite<br/>App Group: group.com.countin.app")]
+        SQLite[("SQLite<br/>App Group: group.com.ratiocinator.app")]
         KC[("Keychain")]
     end
 
@@ -96,12 +96,12 @@ flowchart TB
 
 | Layer | Location | Responsibility |
 |---|---|---|
-| Entry | `Countin/App/`, `Features/AppIntents/`, `CountinWidget/` | App launch, Firebase setup, notification and background-task registration, Siri/Shortcuts, widget |
-| Feature | `Countin/Features/<Name>/` | Vertical slice: `Views/` + `@Observable` ViewModel + Service |
-| Repository | `Countin/Core/Repositories/` | The only layer that touches the database; posts `NotificationCenter` events after writes and enqueues CloudKit pushes |
-| Database | `Countin/Core/Database/` | GRDB `DatabasePool`; the file lives in the App Group so the widget can share it; `DatabaseMigrations` handles schema versions |
-| Sync | `Countin/Core/Sync/` | CloudKit engine is wired up but disabled via `isCloudKitAvailable = false` |
-| UI | `Countin/UI/` | DesignTokens, shared components, dual-module theme |
+| Entry | `Ratiocinator/App/`, `Features/AppIntents/`, `RatiocinatorWidget/` | App launch, Firebase setup, notification and background-task registration, Siri/Shortcuts, widget |
+| Feature | `Ratiocinator/Features/<Name>/` | Vertical slice: `Views/` + `@Observable` ViewModel + Service |
+| Repository | `Ratiocinator/Core/Repositories/` | The only layer that touches the database; posts `NotificationCenter` events after writes and enqueues CloudKit pushes |
+| Database | `Ratiocinator/Core/Database/` | GRDB `DatabasePool`; the file lives in the App Group so the widget can share it; `DatabaseMigrations` handles schema versions |
+| Sync | `Ratiocinator/Core/Sync/` | CloudKit engine is wired up but disabled via `isCloudKitAvailable = false` |
+| UI | `Ratiocinator/UI/` | DesignTokens, shared components, dual-module theme |
 
 ## Data flow example: screenshot logging
 
@@ -120,5 +120,5 @@ sequenceDiagram
     OCR-->>Inbox: amount / merchant / income or expense
     Inbox->>Repo: create(DBTransaction) (deduped per screenshot)
     Repo->>DB: write
-    Repo-->>Inbox: countinTransactionsChanged
+    Repo-->>Inbox: ratiocinatorTransactionsChanged
 ```

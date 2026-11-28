@@ -351,7 +351,7 @@
         <p style="color:var(--muted)">Ratiocinator 目前沒有上架 App Store。用你自己的 Mac 和免費 Apple ID，就能裝到 iPhone 上。</p>
         <ol>
           <li>準備一台裝有 Xcode 16 的 Mac 與 iOS 17 以上的 iPhone</li>
-          <li>到 Firebase Console 建立 iOS App，把 <span class="num">GoogleService-Info.plist</span> 放進 <span class="num">Countin/</span></li>
+          <li>到 Firebase Console 建立 iOS App（Bundle ID：<span class="num">com.ratiocinator.app</span>），把 <span class="num">GoogleService-Info.plist</span> 放進 <span class="num">Ratiocinator/</span></li>
           <li>接上 iPhone，在 iPhone 開啟 設定 → 隱私權與安全性 → 開發者模式</li>
           <li>在 Signing &amp; Capabilities 選你的 Apple ID，按 ⌘R 安裝</li>
           <li>到 設定 → 一般 → VPN 與裝置管理 信任你的帳號</li>
@@ -363,7 +363,7 @@ git clone https://github.com/Mariiiiiio/ratiocinator.git
 cd ratiocinator
 brew install xcodegen
 xcodegen generate
-open Countin.xcodeproj</pre>
+open Ratiocinator.xcodeproj</pre>
     </div>
   </section>
 </main>

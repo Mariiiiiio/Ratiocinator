@@ -79,9 +79,9 @@ Ratiocinator 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple 
    brew install xcodegen
    cd ratiocinator
    xcodegen generate
-   open Countin.xcodeproj
+   open Ratiocinator.xcodeproj
    ```
-3. 到 [Firebase Console](https://console.firebase.google.com) 建立 iOS App，下載 `GoogleService-Info.plist` 放到 `Countin/` 資料夾；再把 `project.yml` 與 `Countin/App/Info.plist` 裡的 `com.googleusercontent.apps.…` 換成 plist 中的 `REVERSED_CLIENT_ID`
+3. 到 [Firebase Console](https://console.firebase.google.com) 建立 iOS App（Bundle ID 填 `com.ratiocinator.app`），下載 `GoogleService-Info.plist` 放到 `Ratiocinator/` 資料夾；再把 `project.yml` 與 `Ratiocinator/App/Info.plist` 裡的 `com.googleusercontent.apps.…` 換成 plist 中的 `REVERSED_CLIENT_ID`
 4. 用傳輸線接上 iPhone，在 Xcode 上方選擇你的 iPhone（第一次需在 iPhone 的 **設定 → 隱私權與安全性 → 開發者模式** 開啟）
 5. **Signing & Capabilities** → Team 選你的 Apple ID → 按 **⌘R** 安裝
 6. 第一次開啟時，到 iPhone 的 **設定 → 一般 → VPN 與裝置管理** 信任你的開發者帳號
@@ -120,7 +120,7 @@ flowchart LR
 完整架構圖、分層職責與資料流：**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
 ```
-Countin/
+Ratiocinator/
 ├── App/            # 進入點、AppState、AppDelegate
 ├── Core/
 │   ├── Database/   # GRDB 設定與版本遷移
@@ -131,7 +131,7 @@ Countin/
 ├── Features/       # 16 個垂直功能切片（View + ViewModel + Service）
 ├── UI/             # DesignTokens、共用元件、雙模組主題
 └── Shared/         # 擴充、常數、工具
-CountinWidget/      # 桌面小工具（讀取同一個 App Group 資料庫）
+RatiocinatorWidget/      # 桌面小工具（讀取同一個 App Group 資料庫）
 docs/               # 架構文件與產品網站（GitHub Pages）
 ```
 

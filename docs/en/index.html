@@ -351,7 +351,7 @@
         <p style="color:var(--muted)">Ratiocinator isn't on the App Store yet. Install it with your own Mac and a free Apple ID.</p>
         <ol>
           <li>Have a Mac with Xcode 16 and an iPhone on iOS 17 or later</li>
-          <li>Create an iOS app in the Firebase Console and put its <span class="num">GoogleService-Info.plist</span> in <span class="num">Countin/</span></li>
+          <li>Create an iOS app in the Firebase Console (bundle ID <span class="num">com.ratiocinator.app</span>) and put its <span class="num">GoogleService-Info.plist</span> in <span class="num">Ratiocinator/</span></li>
           <li>Connect your iPhone and turn on Settings → Privacy &amp; Security → Developer Mode</li>
           <li>Pick your Apple ID under Signing &amp; Capabilities and press ⌘R to install</li>
           <li>Trust your account in Settings → General → VPN &amp; Device Management</li>
@@ -363,7 +363,7 @@ git clone https://github.com/Mariiiiiio/ratiocinator.git
 cd ratiocinator
 brew install xcodegen
 xcodegen generate
-open Countin.xcodeproj</pre>
+open Ratiocinator.xcodeproj</pre>
     </div>
   </section>
 </main>

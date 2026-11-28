@@ -77,9 +77,9 @@ Ratiocinator isn't on the App Store yet. You can install it on your iPhone with 
    brew install xcodegen
    cd ratiocinator
    xcodegen generate
-   open Countin.xcodeproj
+   open Ratiocinator.xcodeproj
    ```
-3. Create an iOS app in the [Firebase Console](https://console.firebase.google.com), download its `GoogleService-Info.plist` into the `Countin/` folder, then replace `com.googleusercontent.apps.…` in `project.yml` and `Countin/App/Info.plist` with the `REVERSED_CLIENT_ID` from that plist
+3. Create an iOS app in the [Firebase Console](https://console.firebase.google.com) with bundle ID `com.ratiocinator.app`, download its `GoogleService-Info.plist` into the `Ratiocinator/` folder, then replace `com.googleusercontent.apps.…` in `project.yml` and `Ratiocinator/App/Info.plist` with the `REVERSED_CLIENT_ID` from that plist
 4. Connect your iPhone with a cable and select it at the top of Xcode (the first time, turn on **Settings → Privacy & Security → Developer Mode** on the iPhone)
 5. **Signing & Capabilities** → set Team to your Apple ID → press **⌘R** to install
 6. On first launch, go to **Settings → General → VPN & Device Management** on the iPhone and trust your developer account
@@ -117,7 +117,7 @@ flowchart LR
 Full diagrams, layer responsibilities and data flow: **[docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md)**
 
 ```
-Countin/
+Ratiocinator/
 ├── App/            # Entry point, AppState, AppDelegate
 ├── Core/
 │   ├── Database/   # GRDB setup and migrations
@@ -128,7 +128,7 @@ Countin/
 ├── Features/       # 16 vertical feature slices (View + ViewModel + Service)
 ├── UI/             # DesignTokens, shared components, dual-module theme
 └── Shared/         # Extensions, constants, utilities
-CountinWidget/      # Home-screen widget (reads the same App Group database)
+RatiocinatorWidget/      # Home-screen widget (reads the same App Group database)
 docs/               # Architecture docs and the product website (GitHub Pages)
 ```
 

@@ -7,12 +7,12 @@
 ```mermaid
 flowchart TB
     subgraph Entry["入口"]
-        UI["SwiftUI App<br/>CountinApp · AppLockGate"]
+        UI["SwiftUI App<br/>RatiocinatorApp · AppLockGate"]
         Intents["Siri / 捷徑<br/>App Intents"]
         Notif["通知回覆記帳<br/>UNNotification"]
         BG["背景截圖掃描<br/>BGTaskScheduler"]
-        URL["URL Scheme<br/>countin://add"]
-        Widget["CountinWidget<br/>WidgetKit"]
+        URL["URL Scheme<br/>ratiocinator://add"]
+        Widget["RatiocinatorWidget<br/>WidgetKit"]
     end
 
     subgraph Auth["登入"]
@@ -56,7 +56,7 @@ flowchart TB
     end
 
     subgraph Storage["裝置儲存"]
-        SQLite[("SQLite<br/>App Group: group.com.countin.app")]
+        SQLite[("SQLite<br/>App Group: group.com.ratiocinator.app")]
         KC[("Keychain")]
     end
 
@@ -96,12 +96,12 @@ flowchart TB
 
 | 層 | 位置 | 職責 |
 |---|---|---|
-| 入口 | `Countin/App/`、`Features/AppIntents/`、`CountinWidget/` | App 啟動、Firebase 設定、通知與背景任務註冊、Siri/捷徑、Widget |
-| Feature | `Countin/Features/<Name>/` | 垂直切片：`Views/` + `@Observable` ViewModel + Service |
-| Repository | `Countin/Core/Repositories/` | 唯一碰資料庫的地方；寫入後發 `NotificationCenter` 事件並排入 CloudKit 佇列 |
-| 資料庫 | `Countin/Core/Database/` | GRDB `DatabasePool`，檔案放 App Group 讓 Widget 共用；`DatabaseMigrations` 管版本 |
-| 同步 | `Countin/Core/Sync/` | CloudKit 引擎已接線，`isCloudKitAvailable = false` 暫時停用 |
-| UI | `Countin/UI/` | DesignTokens、共用元件、雙模組主題 |
+| 入口 | `Ratiocinator/App/`、`Features/AppIntents/`、`RatiocinatorWidget/` | App 啟動、Firebase 設定、通知與背景任務註冊、Siri/捷徑、Widget |
+| Feature | `Ratiocinator/Features/<Name>/` | 垂直切片：`Views/` + `@Observable` ViewModel + Service |
+| Repository | `Ratiocinator/Core/Repositories/` | 唯一碰資料庫的地方；寫入後發 `NotificationCenter` 事件並排入 CloudKit 佇列 |
+| 資料庫 | `Ratiocinator/Core/Database/` | GRDB `DatabasePool`，檔案放 App Group 讓 Widget 共用；`DatabaseMigrations` 管版本 |
+| 同步 | `Ratiocinator/Core/Sync/` | CloudKit 引擎已接線，`isCloudKitAvailable = false` 暫時停用 |
+| UI | `Ratiocinator/UI/` | DesignTokens、共用元件、雙模組主題 |
 
 ## 資料流範例：截圖自動記帳
 
@@ -120,5 +120,5 @@ sequenceDiagram
     OCR-->>Inbox: 金額 / 商家 / 收入或支出
     Inbox->>Repo: create(DBTransaction)（同截圖去重）
     Repo->>DB: write
-    Repo-->>Inbox: countinTransactionsChanged
+    Repo-->>Inbox: ratiocinatorTransactionsChanged
 ```
