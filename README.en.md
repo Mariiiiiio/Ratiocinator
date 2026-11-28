@@ -19,9 +19,9 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 
 <br>
 
-<img src="docs/assets/screens/01-dashboard.jpg" width="19%" alt="Overview"> <img src="docs/assets/screens/03-add.jpg" width="19%" alt="Quick entry"> <img src="docs/assets/screens/04-stress.jpg" width="19%" alt="Stress test"> <img src="docs/assets/screens/05-analytics.jpg" width="19%" alt="Analytics"> <img src="docs/assets/screens/06-investments.jpg" width="19%" alt="Investments">
+<img src="docs/assets/screens/en/01-dashboard.jpg" width="19%" alt="Overview"> <img src="docs/assets/screens/en/03-add.jpg" width="19%" alt="Quick entry"> <img src="docs/assets/screens/en/04-stress.jpg" width="19%" alt="Stress test"> <img src="docs/assets/screens/en/05-analytics.jpg" width="19%" alt="Analytics"> <img src="docs/assets/screens/en/06-investments.jpg" width="19%" alt="Investments">
 
-<sub>Overview · Quick entry · Stress test · Analytics · Investments (demo data on the simulator, UI in Traditional Chinese; English is also supported)</sub>
+<sub>Overview · Quick entry · Stress test · Analytics · Investments (demo data on the simulator)</sub>
 
 </div>
 
