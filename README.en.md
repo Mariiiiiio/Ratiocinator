@@ -29,7 +29,7 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ## ✨ Features
 ### 📒 Budgeting module
 
-| | |
+| Features | Description | 
 |---|---|
 | ⚡️ **Quick entry** | Log in 3 seconds: calculator keypad, category chips, merchant suggestions, pinned templates, repeat-transaction hints, save-and-add-another |
 | 📷 **Screenshot logging** | Scans today's card-payment screenshots in the background (Vision OCR), detects income vs. expense, never logs the same screenshot twice |
