@@ -8,7 +8,6 @@
 
 iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流壓力測試 × 投資追蹤
 
-**中文** · [English](README.en.md)
 
 ![Platform](https://img.shields.io/badge/platform-iOS%2017%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?logo=swift)
@@ -16,7 +15,8 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 產品網站](https://mariiiiiio.github.io/ratiocinator/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone)
+**[🌐 產品網站](https://mariiiiiio.github.io/ratiocinator/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone) · **中文** · [English](README.en.md)
+
 
 <br>
 
