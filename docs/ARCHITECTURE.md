@@ -1,5 +1,7 @@
 # Countin 架構
 
+**中文** · [English](ARCHITECTURE.en.md)
+
 ## 整體架構圖
 
 ```mermaid

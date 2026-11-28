@@ -6,6 +6,8 @@
 
 iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流壓力測試 × 投資追蹤
 
+**中文** · [English](README.en.md)
+
 ![Platform](https://img.shields.io/badge/platform-iOS%2017%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?logo=swift)
 ![UI](https://img.shields.io/badge/UI-SwiftUI-purple)
