@@ -13,6 +13,14 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 ![Tests](https://img.shields.io/badge/tests-89%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
+**[🌐 產品網站](https://mariiiiiio.github.io/countin-personal-assistant/)** · [系統架構](docs/ARCHITECTURE.md) · [自己建置](#-開始使用)
+
+<br>
+
+<img src="docs/assets/screens/01-dashboard.jpg" width="19%" alt="總覽"> <img src="docs/assets/screens/03-add.jpg" width="19%" alt="記一筆"> <img src="docs/assets/screens/04-stress.jpg" width="19%" alt="壓力測試"> <img src="docs/assets/screens/05-analytics.jpg" width="19%" alt="分析"> <img src="docs/assets/screens/06-investments.jpg" width="19%" alt="投資">
+
+<sub>總覽 · 記一筆 · 壓力測試 · 分析 · 投資（模擬器示範資料）</sub>
+
 </div>
 
 ---
@@ -49,6 +57,7 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 
 - 台股 / 美股 / 港股 / 日股 / 加密貨幣即時報價，代號搜尋自動帶入名稱與幣別
 - 平均成本法持倉損益（未實現 / 已實現），外幣以即時匯率換算彙總
+- 交易日誌：記錄進場理由、停損與目標價，平倉後回頭檢討
 - 資產總覽一頁看清市值與損益
 
 ### 🌐 平台
@@ -85,23 +94,52 @@ open Countin.xcodeproj
 
 ## 🏗 架構
 
-完整架構圖與資料流請見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+```mermaid
+flowchart LR
+    subgraph Entry[入口]
+        UI[SwiftUI App]
+        Intents[Siri / App Intents]
+        Notif[通知回覆]
+        BG[BGTask 截圖掃描]
+        Widget[WidgetKit]
+    end
+    subgraph Features[Features 垂直切片]
+        V[View] --> VM[@Observable ViewModel] --> S[Service]
+    end
+    subgraph Core
+        Repo[Repositories<br/>CRUD · 變更通知 · 同步佇列]
+        DB[(GRDB SQLite<br/>App Group)]
+        Sync[CloudKit Sync<br/>尚未啟用]
+    end
+    UI --> V
+    Intents & Notif & BG --> S
+    S --> Repo --> DB
+    Widget -->|唯讀| DB
+    Repo -.-> Sync
+    S -->|代號| Yahoo[Yahoo Finance]
+    S --> Vision[Vision OCR 裝置端]
+    UI --> Firebase[Firebase Auth]
+```
+
+完整架構圖、分層職責與資料流：**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
 ```
 Countin/
 ├── App/            # 進入點、AppState、AppDelegate
 ├── Core/
-│   ├── Database/   # GRDB 設定與 18+ 版本遷移
-│   ├── Models/     # 領域模型(交易/預算/訂閱/借還款/持倉…)
-│   ├── Repositories/ # 資料存取層(變更通知 + 同步鉤子)
-│   ├── Sync/       # CloudKit 引擎(已接線,暫時停用)
-│   └── Security/   # AES-256-GCM、Keychain
-├── Features/       # 16 個垂直功能切片(View + ViewModel + Service)
+│   ├── Database/   # GRDB 設定與版本遷移
+│   ├── Models/     # 領域模型（交易/預算/訂閱/借還款/持倉/交易日誌…）
+│   ├── Repositories/ # 資料存取層（變更通知 + 同步鉤子）
+│   ├── Sync/       # CloudKit 引擎（已接線，暫時停用）
+│   └── Security/   # Keychain、AES-GCM 工具
+├── Features/       # 16 個垂直功能切片（View + ViewModel + Service）
 ├── UI/             # DesignTokens、共用元件、雙模組主題
 └── Shared/         # 擴充、常數、工具
+CountinWidget/      # 桌面小工具（讀取同一個 App Group 資料庫）
+docs/               # 架構文件與產品網站（GitHub Pages）
 ```
 
-**技術棧**:SwiftUI · `@Observable` MVVM · GRDB(本地優先)· App Intents · BGTaskScheduler · Vision OCR · UserNotifications · Charts
+**技術棧**：SwiftUI · `@Observable` MVVM · GRDB（本地優先）· App Intents · BGTaskScheduler · Vision OCR · UserNotifications · Swift Charts
 
 ## 🧪 測試
 
