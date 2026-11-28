@@ -145,7 +145,7 @@ docs/               # Architecture docs and the product website (GitHub Pages)
 
 ## 🗺 Roadmap
 
-- [ ] CloudKit private-database sync (engine ready, waiting on a paid developer account)
+- [ ] CloudKit private-database sync (engine ready)
 - [ ] More automatic capture channels
 - [ ] Home-screen widget
 
