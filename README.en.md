@@ -16,7 +16,7 @@ A local-first iOS personal finance app — manual entry at the core, fast captur
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 Website](https://mariiiiiio.github.io/ratiocinator/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone) · [中文](README.md) · **English**
+**[🌐 Website](https://mariiiiiio.github.io/Ratiocinator/en/)** · [Architecture](docs/ARCHITECTURE.en.md) · [Install](#-install-on-your-iphone) · [中文](README.md) · **English**
 
 
 <br>
@@ -76,7 +76,7 @@ Ratiocinator isn't on the App Store yet. You can install it on your iPhone with 
 2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and generate the project:
    ```bash
    brew install xcodegen
-   cd ratiocinator
+   cd Ratiocinator
    xcodegen generate
    open Ratiocinator.xcodeproj
    ```

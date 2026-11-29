@@ -15,7 +15,7 @@ iOS 個人理財 App — 手動記帳為核心，快速入帳管道 × 現金流
 ![Database](https://img.shields.io/badge/database-GRDB%20(local--first)-green)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-**[🌐 產品網站](https://mariiiiiio.github.io/ratiocinator/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone) · **中文** · [English](README.en.md)
+**[🌐 產品網站](https://mariiiiiio.github.io/Ratiocinator/)** · [系統架構](docs/ARCHITECTURE.md) · [安裝到 iPhone](#-安裝到-iphone) · **中文** · [English](README.en.md)
 
 
 <br>
@@ -77,7 +77,7 @@ Ratiocinator 目前沒有上架 App Store，用你自己的 Mac 和免費 Apple 
 2. 安裝 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 並產生專案檔：
    ```bash
    brew install xcodegen
-   cd ratiocinator
+   cd Ratiocinator
    xcodegen generate
    open Ratiocinator.xcodeproj
    ```
