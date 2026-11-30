@@ -1,8 +1,6 @@
 <div align="center">
 
-# 💰 Ratiocinator
-
-### iPhone 個人記帳與現金流預測 App
+<h1>💰 Ratiocinator<br><sub>iPhone 個人記帳與現金流預測 App</sub></h1>
 
 <sub>*ra·ti·o·ci·na·tor* — 拉丁文「記帳的人、計算者」</sub>
 
