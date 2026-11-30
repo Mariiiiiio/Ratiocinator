@@ -2,6 +2,8 @@
 
 # 💰 Ratiocinator
 
+### Personal budgeting & cash-flow forecasting for iPhone
+
 <sub>*ra·ti·o·ci·na·tor* — Latin for "one who keeps the accounts"</sub>
 
 **Let your money speak for itself**

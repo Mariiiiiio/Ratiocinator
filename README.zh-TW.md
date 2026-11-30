@@ -2,6 +2,8 @@
 
 # 💰 Ratiocinator
 
+### iPhone 個人記帳與現金流預測 App
+
 <sub>*ra·ti·o·ci·na·tor* — 拉丁文「記帳的人、計算者」</sub>
 
 **讓你的資金自己說話**
