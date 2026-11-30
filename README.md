@@ -1,6 +1,8 @@
 <div align="center">
 
-<h1>💰 Ratiocinator<br><sub>Personal budgeting &amp; cash-flow forecasting for iPhone</sub></h1>
+<img src="docs/assets/icon.png" width="120" alt="Ratiocinator app icon">
+
+<h1>Ratiocinator<br><sub>Personal budgeting &amp; cash-flow forecasting for iPhone</sub></h1>
 
 <sub>*ra·ti·o·ci·na·tor* — Latin for "one who keeps the accounts"</sub>
 
